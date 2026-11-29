@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Olomove.Data;
+using Olomove.Models.Payments;
 using Olomove.Models.Users;
 
 namespace Olomove.Controllers.Admin;
@@ -157,6 +158,11 @@ public class UsersController(
     [HttpPost("{id:guid}/adjust-credit")]
     public async Task<IActionResult> AdjustCredit(Guid id, [FromBody] AdjustCreditRequest request)
     {
+        if (request.Amount == 0)
+        {
+            return BadRequest("Částka nesmí být nulová.");
+        }
+
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
         var user = await dbContext.Users.FindAsync(id);
@@ -170,12 +176,28 @@ public class UsersController(
             return BadRequest("Kredit lze upravovat pouze uživatelům.");
         }
 
-        user.Credit += request.Amount;
-
-        if (user.Credit < 0)
+        var updatedCredit = user.Credit + request.Amount;
+        if (updatedCredit < 0)
         {
             return BadRequest("Uživatel nemůže mít záporný kredit.");
         }
+
+        var adminIdClaim = userManager.GetUserId(User);
+        Guid? adminUserId = Guid.TryParse(adminIdClaim, out var parsedAdminId)
+            ? parsedAdminId
+            : null;
+
+        user.Credit = updatedCredit;
+
+        var adjustment = new CreditAdjustment
+        {
+            UserId = user.Id,
+            AdminUserId = adminUserId,
+            Amount = decimal.Round(request.Amount, 2),
+            Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim()
+        };
+
+        dbContext.CreditAdjustments.Add(adjustment);
         await dbContext.SaveChangesAsync();
         await transaction.CommitAsync();
 
@@ -185,5 +207,6 @@ public class UsersController(
     public class AdjustCreditRequest
     {
         public decimal Amount { get; set; }
+        public string? Note { get; set; }
     }
 }

@@ -14,4 +14,5 @@ public class CreditPayment
     public PaymentStatus Status { get; set; } = PaymentStatus.Pending;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? CreditedAt { get; set; }
+    public DateTimeOffset? MarkedPaidAt { get; set; }
 }

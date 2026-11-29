@@ -414,6 +414,38 @@ namespace Olomove.Migrations
                     b.ToTable("Rooms");
                 });
 
+            modelBuilder.Entity("Olomove.Models.Payments.CreditAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AdminUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminUserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CreditAdjustments");
+                });
+
             modelBuilder.Entity("Olomove.Models.Payments.CreditPayment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -427,6 +459,9 @@ namespace Olomove.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset?>("CreditedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("MarkedPaidAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
@@ -784,6 +819,24 @@ namespace Olomove.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("Room");
+                });
+
+            modelBuilder.Entity("Olomove.Models.Payments.CreditAdjustment", b =>
+                {
+                    b.HasOne("Olomove.Models.Users.User", "AdminUser")
+                        .WithMany()
+                        .HasForeignKey("AdminUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Olomove.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AdminUser");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Olomove.Models.Payments.CreditPayment", b =>

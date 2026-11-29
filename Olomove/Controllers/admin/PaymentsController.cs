@@ -27,6 +27,7 @@ public class PaymentsController(ApplicationDbContext context) : ControllerBase
                 payment.Status,
                 payment.CreatedAt,
                 payment.CreditedAt,
+                payment.MarkedPaidAt,
                 User = new
                 {
                     payment.User.Id,
@@ -54,7 +55,12 @@ public class PaymentsController(ApplicationDbContext context) : ControllerBase
         {
             return Conflict("Platba už byla připsána.");
         }
-            
+
+        if (payment.Status == PaymentStatus.Cancelled)
+        {
+            return Conflict("Platba byla zrušena.");
+        }
+
         payment.User.Credit += payment.Amount;
         payment.Status = PaymentStatus.Credited;
         payment.CreditedAt = DateTimeOffset.UtcNow;
@@ -76,18 +82,114 @@ public class PaymentsController(ApplicationDbContext context) : ControllerBase
     {
         await using var transaction = await context.Database.BeginTransactionAsync();
         var payment = await context.CreditPayments
+            .Include(item => item.User)
             .SingleOrDefaultAsync(item => item.Id == id);
 
         if (payment is null)
+        {
             return NotFound("Platba nebyla nalezena.");
+        }
+        if (payment.Status == PaymentStatus.Cancelled)
+        {
+            return Conflict("Platba už byla zrušena.");
+        }
 
         if (payment.Status == PaymentStatus.Credited)
-            return Conflict("Platba už byla připsána.");
+        {
+            payment.User.Credit -= payment.Amount;
+            payment.CreditedAt = null;
+        }
 
         payment.Status = PaymentStatus.Cancelled;
         await context.SaveChangesAsync();
         await transaction.CommitAsync();
 
         return NoContent();
+    }
+
+    [HttpPost("{id:guid}/revert")]
+    public async Task<IActionResult> Revert(Guid id)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var payment = await context.CreditPayments
+            .Include(item => item.User)
+            .SingleOrDefaultAsync(item => item.Id == id);
+
+        if (payment is null)
+        {
+            return NotFound("Platba nebyla nalezena.");
+        }
+
+        if (payment.Status != PaymentStatus.Credited)
+        {
+            return Conflict("Vrátit lze pouze připsanou platbu.");
+        }
+
+        payment.User.Credit -= payment.Amount;
+        payment.Status = PaymentStatus.Pending;
+        payment.CreditedAt = null;
+        payment.MarkedPaidAt = null;
+        await context.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return Ok(new
+        {
+            payment.Id,
+            payment.Status,
+            payment.CreditedAt,
+            payment.MarkedPaidAt,
+            payment.UserId,
+            payment.User.Credit
+        });
+    }
+
+    [HttpGet("history")]
+    public async Task<IActionResult> GetHistory()
+    {
+        var payments = await context.CreditPayments
+            .AsNoTracking()
+            .Where(p => p.Status != PaymentStatus.Pending)
+            .Select(p => new
+            {
+                Id = $"payment-{p.Id}",
+                PaymentId = (Guid?)p.Id,
+                Kind = "TopUp",
+                Status = p.Status.ToString(),
+                UserId = p.UserId,
+                UserName = $"{p.User.FirstName} {p.User.LastName}".Trim(),
+                UserEmail = p.User.Email,
+                p.Amount,
+                CreditDelta = p.Status == PaymentStatus.Credited ? p.Amount : 0m,
+                VariableSymbol = (string?)p.VariableSymbol,
+                Note = (string?)null,
+                OccurredAt = p.Status == PaymentStatus.Credited ? (p.CreditedAt ?? p.CreatedAt) : p.CreatedAt
+            })
+            .ToListAsync();
+
+        var adjustments = await context.CreditAdjustments
+            .AsNoTracking()
+            .Select(a => new
+            {
+                Id = $"adjustment-{a.Id}",
+                PaymentId = (Guid?)null,
+                Kind = "ManualAdjustment",
+                Status = a.Amount >= 0 ? "Added" : "Deducted",
+                UserId = a.UserId,
+                UserName = $"{a.User.FirstName} {a.User.LastName}".Trim(),
+                UserEmail = a.User.Email,
+                Amount = Math.Abs(a.Amount),
+                CreditDelta = a.Amount,
+                VariableSymbol = (string?)null,
+                Note = a.Note,
+                OccurredAt = a.CreatedAt
+            })
+            .ToListAsync();
+
+        var combined = payments
+            .Concat(adjustments)
+            .OrderByDescending(x => x.OccurredAt)
+            .ToList();
+
+        return Ok(combined);
     }
 }

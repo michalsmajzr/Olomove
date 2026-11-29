@@ -120,66 +120,72 @@ function handleRowSelect(rowOrEvent: { original?: CourseRow; id?: string } | Eve
               Správa kurzů, termínů a sálů
             </p>
           </div>
-          <NuxtLink to="/admin/courses/add">
-            <UButton label="Přidat nový kurz" color="primary" :ui="{ base: 'cursor-pointer' }" />
-          </NuxtLink>
+          <div class="flex gap-3">
+            <NuxtLink to="/admin/dance">
+              <UButton label="Správa tanců" color="primary" :ui="{ base: 'cursor-pointer' }" />
+            </NuxtLink>
+            <NuxtLink to="/admin/rooms">
+              <UButton label="Správa sálů" color="primary" :ui="{ base: 'cursor-pointer' }" />
+            </NuxtLink>
+            <NuxtLink to="/admin/courses/add">
+              <UButton label="Přidat nový kurz" color="primary" :ui="{ base: 'cursor-pointer' }" />
+            </NuxtLink>
+          </div>
         </div>
 
-        <UCard :ui="{ body: 'p-0 sm:p-0' }">
-          <template #header>
-            <h2 class="text-lg font-semibold text-highlighted">
-              Seznam kurzů
-            </h2>
-            <div class="flex flex-wrap items-center gap-3">
-              <UInput v-model="searchQuery"
-                      icon="i-lucide-search"
-                      placeholder="Hledat kurz…"
-                      size="sm"
-                      class="w-48 sm:w-56" />
+          <UCard :ui="{ body: 'p-0 sm:p-0' }">
+            <template #header>
+              <h2 class="text-lg font-semibold text-highlighted">
+                Seznam kurzů
+              </h2>
+              <div class="flex flex-wrap items-center gap-3">
+                <UInput v-model="searchQuery"
+                        icon="i-lucide-search"
+                        placeholder="Hledat kurz…"
+                        size="sm"
+                        class="w-48 sm:w-56" />
 
-              <USelect v-model="selectedInstructorId"
-                       :items="instructorOptions"
-                       label-key="label"
-                       value-key="value"
-                       size="sm"
-                       class="w-56 sm:w-64" />
+                <USelect v-model="selectedInstructorId"
+                         :items="instructorOptions"
+                         label-key="label"
+                         value-key="value"
+                         size="sm"
+                         class="w-56 sm:w-64" />
 
-              <UButton v-if="selectedInstructorId !== 'ALL' || searchQuery"
-                       size="sm"
-                       color="neutral"
-                       variant="ghost"
-                       icon="i-lucide-x"
-                       :ui="{ base: 'cursor-pointer' }"
-                       @click="selectedInstructorId = 'ALL'; searchQuery = ''">
-                Zrušit filtr
-              </UButton>
+                <UButton v-if="selectedInstructorId !== 'ALL' || searchQuery"
+                         size="sm"
+                         color="neutral"
+                         variant="ghost"
+                         icon="i-lucide-x"
+                         :ui="{ base: 'cursor-pointer' }"
+                         @click="selectedInstructorId = 'ALL'; searchQuery = ''">
+                  Zrušit filtr
+                </UButton>
+              </div>
+            </template>
+
+            <UTable v-if="!isLoading && !errorMessage"
+                    :data="filteredCourses"
+                    :columns="columns"
+                    @select="handleRowSelect"
+                    class="w-full"
+                    :ui="{ th: 'cursor-default hover:bg-transparent', tr: 'cursor-pointer', tbody: '[&>tr]:hover:bg-elevated/50' }">
+              <template #capacity-cell="{ row }">
+                {{ row.original.capacity }} míst
+              </template>
+              <template #period-cell="{ row }">
+                {{ formatDate(row.original.startDate) }} – {{ formatDate(row.original.endDate) }}
+              </template>
+              <template #level-cell="{ row }">
+                Úroveň {{ row.original.level }}
+              </template>
+            </UTable>
+
+            <div v-else class="px-6 py-10 text-sm text-muted">
+              {{ errorMessage || 'Načítání kurzů…' }}
             </div>
-          </template>
-
-          <UTable
-            v-if="!isLoading && !errorMessage"
-            :data="filteredCourses"
-            :columns="columns"
-            @select="handleRowSelect"
-            class="w-full"
-            :ui="{ th: 'cursor-default hover:bg-transparent', tr: 'cursor-pointer', tbody: '[&>tr]:hover:bg-elevated/50' }"
-          >
-            <template #capacity-cell="{ row }">
-              {{ row.original.capacity }} míst
-            </template>
-            <template #period-cell="{ row }">
-              {{ formatDate(row.original.startDate) }} – {{ formatDate(row.original.endDate) }}
-            </template>
-            <template #level-cell="{ row }">
-              Úroveň {{ row.original.level }}
-            </template>
-          </UTable>
-
-          <div v-else class="px-6 py-10 text-sm text-muted">
-            {{ errorMessage || 'Načítání kurzů…' }}
-          </div>
-        </UCard>
-      </div>
+          </UCard>
+        </div>
     </main>
   </div>
 </template>

@@ -6,7 +6,6 @@ type CurrentUser = { roles: string[] }
 const currentUser = useState<CurrentUser | null>('auth-user', () => null)
 const isAuthLoaded = useState<boolean>('auth-loaded', () => false)
 
-
 async function fetchUser() {
   try {
     currentUser.value = await $fetch<CurrentUser>(
@@ -22,8 +21,6 @@ async function fetchUser() {
     isAuthLoaded.value = true
   }
 }
-
-
 onMounted(() => {
   fetchUser()
 })
@@ -144,7 +141,7 @@ async function logout() {
             class="cursor-pointer"
           />
           <UButton
-            :to="isInstructor ? '/lecturer/profile' : '/profile'"
+            :to="isAdmin ? '/admin/profile' : isInstructor ? '/lecturer/profile' : '/profile'"
             icon="i-lucide-circle-user-round"
             aria-label="Můj profil"
             variant="ghost"

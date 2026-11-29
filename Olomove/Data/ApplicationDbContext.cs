@@ -25,6 +25,7 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, Guid>
 
     public DbSet<SavedPartner> SavedPartners => Set<SavedPartner>();
     public DbSet<CreditPayment> CreditPayments => Set<CreditPayment>();
+    public DbSet<CreditAdjustment> CreditAdjustments => Set<CreditAdjustment>();
 
     public DbSet<AboutPage> AboutPages { get; set; }
 
@@ -76,6 +77,25 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, Guid>
             .WithMany()
             .HasForeignKey(payment => payment.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<CreditAdjustment>(entity =>
+        {
+            entity.Property(adjustment => adjustment.Amount)
+                .HasPrecision(18, 2);
+
+            entity.Property(adjustment => adjustment.Note)
+                .HasMaxLength(250);
+
+            entity.HasOne(adjustment => adjustment.User)
+                .WithMany()
+                .HasForeignKey(adjustment => adjustment.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(adjustment => adjustment.AdminUser)
+                .WithMany()
+                .HasForeignKey(adjustment => adjustment.AdminUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<CourseInstructor>()
             .HasKey(courseInstructor => new
