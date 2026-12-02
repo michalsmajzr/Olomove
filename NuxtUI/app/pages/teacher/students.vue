@@ -1,4 +1,9 @@
 <script setup lang="ts">
+  const config = useRuntimeConfig()
+  const toast = useToast()
+
+  const NONE_VALUE = '__NONE__'
+
   interface SchoolClass {
     id: string
     name: string
@@ -36,46 +41,38 @@
   const students = ref<StudentItem[]>([])
   const courses = ref<CourseOption[]>([])
 
-  const loadingClasses = ref(false)
-  const loadingStudents = ref(false)
-  const loadingCourses = ref(false)
-  const savingClass = ref(false)
-  const savingStudent = ref(false)
-  const selectedClassFilter = ref<string>('ALL')
+  const isLoadingClasses = ref(true)
+  const isLoadingStudents = ref(true)
+  const isSavingClass = ref(false)
+  const isSavingStudent = ref(false)
   const errorMessage = ref('')
-  const successMessage = ref('')
-
-  // Režim v sekci 2: 'assign' = přiřadit existujícího žáka, 'create' = vytvořit nového žáka
+  const selectedClassFilter = ref<string>('ALL')
   const studentMode = ref<'assign' | 'create'>('assign')
 
-  // Formulář: Nová třída
   const newClass = reactive({
     name: '',
     teacherName: '',
     note: '',
-    courseId: ''
+    courseId: NONE_VALUE
   })
 
-  // Formulář: Editace třídy
   const editingClassId = ref<string | null>(null)
   const editClassForm = reactive({
     name: '',
     teacherName: '',
     note: '',
-    courseId: ''
+    courseId: NONE_VALUE
   })
 
-  // Formulář A: Vyhledání a přiřazení existujícího žáka do třídy
   const studentSearchQuery = ref('')
   const showSuggestions = ref(false)
   const assignForm = reactive({
     studentId: '',
-    schoolClassId: '',
-    courseId: '',
+    schoolClassId: NONE_VALUE,
+    courseId: NONE_VALUE,
     note: ''
   })
 
-  // Formulář B: Vytvoření úplně nového žáka se všemi údaji
   const createForm = reactive({
     firstName: '',
     lastName: '',
@@ -84,12 +81,27 @@
     guardianName: '',
     guardianEmail: '',
     guardianPhone: '',
-    danceRole: '',
+    danceRole: NONE_VALUE,
     rotation: true,
-    schoolClassId: '',
-    courseId: '',
+    schoolClassId: NONE_VALUE,
+    courseId: NONE_VALUE,
     note: ''
   })
+
+  const studentColumns = [
+    { accessorKey: 'fullName', header: 'Jméno a příjmení' },
+    { accessorKey: 'classLabel', header: 'Třída' },
+    { accessorKey: 'courseLabel', header: 'Kurz' },
+    { accessorKey: 'roleLabel', header: 'Role' },
+    { accessorKey: 'contactLabel', header: 'Kontakt' },
+    { accessorKey: 'noteLabel', header: 'Poznámka' }
+  ]
+
+  const roleOptions = [
+    { label: '-- Nevybráno --', value: NONE_VALUE },
+    { label: 'Leader (partner)', value: 'Leader' },
+    { label: 'Follower (partnerka)', value: 'Follower' }
+  ]
 
   function extractArray<T>(res: unknown): T[] {
     if (Array.isArray(res)) return res as T[]
@@ -118,6 +130,48 @@
     })
   }
 
+  function getErrorMessage(error: any, fallback: string): string {
+    const errors = error?.data?.errors
+    const validationMessage = errors
+      ? Object.values(errors).flat().join(' ')
+      : null
+
+    return validationMessage
+      ?? error?.data?.detail
+      ?? error?.data?.message
+      ?? fallback
+  }
+
+  function toNullableId(val?: string | null): string | null {
+    if (!val || val === NONE_VALUE) return null
+    return val
+  }
+
+  const classSelectItems = computed(() => [
+    { label: '-- Bez třídy --', value: NONE_VALUE },
+    ...classes.value.map(c => ({
+      label: c.teacherName ? `${c.name} (${c.teacherName})` : c.name,
+      value: c.id
+    }))
+  ])
+
+  const filterClassItems = computed(() => [
+    { label: 'Všechny třídy', value: 'ALL' },
+    { label: 'Bez třídy', value: 'UNASSIGNED' },
+    ...classes.value.map(c => ({
+      label: c.name,
+      value: c.id
+    }))
+  ])
+
+  const courseSelectItems = computed(() => [
+    { label: '-- Vyberte kurz --', value: NONE_VALUE },
+    ...courses.value.map(c => ({
+      label: c.name,
+      value: c.id
+    }))
+  ])
+
   const matchingStudents = computed(() => {
     const q = normalizeText(studentSearchQuery.value)
     if (!q) {
@@ -137,17 +191,37 @@
     students.value.find(s => s.id === assignForm.studentId) || null
   )
 
+  const filteredStudents = computed(() => {
+    if (selectedClassFilter.value === 'ALL') {
+      return students.value
+    }
+    if (selectedClassFilter.value === 'UNASSIGNED') {
+      return students.value.filter(s => !s.schoolClassId)
+    }
+    return students.value.filter(s => s.schoolClassId === selectedClassFilter.value)
+  })
+
+  const tableRows = computed(() =>
+    filteredStudents.value.map(st => ({
+      ...st,
+      fullName: `${st.firstName} ${st.lastName}`,
+      classLabel: st.schoolClassName || '—',
+      courseLabel: st.courseName || '—',
+      roleLabel: st.danceRole || '—',
+      contactLabel: [
+        st.guardianName,
+        st.guardianPhone || st.phoneNumber,
+        st.guardianEmail
+      ].filter(Boolean).join(' · ') || '—',
+      noteLabel: st.note || '—'
+    }))
+  )
+
   function selectSuggestion(st: StudentItem) {
     assignForm.studentId = st.id
     studentSearchQuery.value = `${st.firstName} ${st.lastName}`
-    if (st.schoolClassId) {
-      assignForm.schoolClassId = st.schoolClassId
-    } else if (!assignForm.schoolClassId && classes.value.length > 0) {
-      assignForm.schoolClassId = classes.value[0].id
-    }
-    if (st.courseId) {
-      assignForm.courseId = st.courseId
-    }
+    assignForm.schoolClassId = st.schoolClassId || classes.value[0]?.id || NONE_VALUE
+    assignForm.courseId = st.courseId || courses.value[0]?.id || NONE_VALUE
     assignForm.note = st.note || ''
     showSuggestions.value = false
   }
@@ -169,80 +243,87 @@
   }
 
   async function loadClasses(silent = false) {
-    if (!silent) loadingClasses.value = true
+    if (!silent) isLoadingClasses.value = true
     try {
-      const res = await $fetch('/api/teacher/classes')
+      const res = await $fetch(`${config.public.apiBase}/api/teacher/classes`, {
+        credentials: 'include'
+      })
       classes.value = extractArray<SchoolClass>(res)
-      if (!assignForm.schoolClassId && classes.value.length > 0) {
+      if (assignForm.schoolClassId === NONE_VALUE && classes.value.length > 0) {
         assignForm.schoolClassId = classes.value[0].id
       }
-      if (!createForm.schoolClassId && classes.value.length > 0) {
+      if (createForm.schoolClassId === NONE_VALUE && classes.value.length > 0) {
         createForm.schoolClassId = classes.value[0].id
       }
-    } catch (err: any) {
-      console.error('Chyba při načítání tříd:', err)
-      errorMessage.value = err?.data?.message || err?.message || 'Nepodařilo se načíst přehled tříd.'
+    } catch {
+      if (!silent) {
+        errorMessage.value = 'Seznam tříd a žáků se nepodařilo načíst.'
+      }
     } finally {
-      if (!silent) loadingClasses.value = false
+      if (!silent) isLoadingClasses.value = false
     }
   }
 
   async function loadStudents(silent = false) {
-    if (!silent) loadingStudents.value = true
+    if (!silent) isLoadingStudents.value = true
     try {
-      const res = await $fetch('/api/teacher/students')
+      const res = await $fetch(`${config.public.apiBase}/api/teacher/students`, {
+        credentials: 'include'
+      })
       students.value = sortStudentsList(extractArray<StudentItem>(res))
-    } catch (err: any) {
-      console.error('Chyba při načítání žáků:', err)
-      errorMessage.value = err?.data?.message || err?.message || 'Nepodařilo se načíst seznam žáků.'
+    } catch {
+      if (!silent) {
+        errorMessage.value = 'Seznam tříd a žáků se nepodařilo načíst.'
+      }
     } finally {
-      if (!silent) loadingStudents.value = false
+      if (!silent) isLoadingStudents.value = false
     }
   }
 
-  async function loadCourses(silent = false) {
-    if (!silent) loadingCourses.value = true
+  async function loadCourses() {
     try {
-      const res = await $fetch('/api/teacher/courses')
+      const res = await $fetch(`${config.public.apiBase}/api/teacher/courses`, {
+        credentials: 'include'
+      })
       courses.value = extractArray<CourseOption>(res)
-      if (!assignForm.courseId && courses.value.length > 0) {
+      if (assignForm.courseId === NONE_VALUE && courses.value.length > 0) {
         assignForm.courseId = courses.value[0].id
       }
-      if (!createForm.courseId && courses.value.length > 0) {
+      if (createForm.courseId === NONE_VALUE && courses.value.length > 0) {
         createForm.courseId = courses.value[0].id
       }
-    } catch (err: any) {
-      console.error('Chyba při načítání kurzů:', err)
-    } finally {
-      if (!silent) loadingCourses.value = false
+    } catch {
+      // kurzy nejsou kritické pro zobrazení přehledu
     }
   }
 
   async function createClass() {
-    errorMessage.value = ''
-    successMessage.value = ''
     if (!newClass.name.trim()) {
-      errorMessage.value = 'Vyplňte prosím název třídy.'
+      toast.add({
+        title: 'Chyba',
+        description: 'Vyplňte prosím název třídy.',
+        color: 'error'
+      })
       return
     }
 
-    savingClass.value = true
+    isSavingClass.value = true
     try {
-      const created = await $fetch<SchoolClass>('/api/teacher/classes', {
+      const created = await $fetch<SchoolClass>(`${config.public.apiBase}/api/teacher/classes`, {
         method: 'POST',
         body: {
           name: newClass.name.trim(),
           teacherName: newClass.teacherName.trim() || null,
           note: newClass.note.trim() || null,
-          courseId: newClass.courseId || null
-        }
+          courseId: toNullableId(newClass.courseId)
+        },
+        credentials: 'include'
       })
 
       newClass.name = ''
       newClass.teacherName = ''
       newClass.note = ''
-      newClass.courseId = ''
-      successMessage.value = 'Třída byla úspěšně vytvořena.'
+      newClass.courseId = NONE_VALUE
 
       if (created?.id) {
         classes.value = [...classes.value, created].sort((a, b) =>
@@ -253,22 +334,30 @@
         selectedClassFilter.value = created.id
       }
 
+      toast.add({
+        title: 'Úspěch',
+        description: 'Třída byla úspěšně vytvořena.',
+        color: 'success'
+      })
+
       await loadClasses(true)
-    } catch (err: any) {
-      errorMessage.value = err?.data?.message || err?.message || 'Nepodařilo se vytvořit třídu.'
+    } catch (error: any) {
+      toast.add({
+        title: 'Chyba',
+        description: getErrorMessage(error, 'Třídu se nepodařilo vytvořit.'),
+        color: 'error'
+      })
     } finally {
-      savingClass.value = false
+      isSavingClass.value = false
     }
   }
 
   function startEditClass(cls: SchoolClass) {
-    errorMessage.value = ''
-    successMessage.value = ''
     editingClassId.value = cls.id
     editClassForm.name = cls.name
     editClassForm.teacherName = cls.teacherName || ''
     editClassForm.note = cls.note || ''
-    editClassForm.courseId = cls.courseId || ''
+    editClassForm.courseId = cls.courseId || NONE_VALUE
   }
 
   function cancelEditClass() {
@@ -276,27 +365,29 @@
   }
 
   async function saveEditClass(id: string) {
-    errorMessage.value = ''
-    successMessage.value = ''
     if (!editClassForm.name.trim()) {
-      errorMessage.value = 'Název třídy nesmí být prázdný.'
+      toast.add({
+        title: 'Chyba',
+        description: 'Název třídy nesmí být prázdný.',
+        color: 'error'
+      })
       return
     }
 
-    savingClass.value = true
+    isSavingClass.value = true
     try {
-      const updated = await $fetch<SchoolClass>(`/api/teacher/classes/${id}`, {
+      const updated = await $fetch<SchoolClass>(`${config.public.apiBase}/api/teacher/classes/${id}`, {
         method: 'PUT',
         body: {
           name: editClassForm.name.trim(),
           teacherName: editClassForm.teacherName.trim() || null,
           note: editClassForm.note.trim() || null,
-          courseId: editClassForm.courseId || null
-        }
+          courseId: toNullableId(editClassForm.courseId)
+        },
+        credentials: 'include'
       })
-      editingClassId.value = null
-      successMessage.value = 'Třída byla upravena.'
 
+      editingClassId.value = null
       classes.value = classes.value.map(c => (c.id === id ? { ...c, ...updated } : c))
       if (updated?.name) {
         students.value = students.value.map(s =>
@@ -304,25 +395,34 @@
         )
       }
 
+      toast.add({
+        title: 'Úspěch',
+        description: 'Třída byla úspěšně upravena.',
+        color: 'success'
+      })
+
       await Promise.all([loadClasses(true), loadStudents(true)])
-    } catch (err: any) {
-      errorMessage.value = err?.data?.message || err?.message || 'Nepodařilo se upravit třídu.'
+    } catch (error: any) {
+      toast.add({
+        title: 'Chyba',
+        description: getErrorMessage(error, 'Třídu se nepodařilo upravit.'),
+        color: 'error'
+      })
     } finally {
-      savingClass.value = false
+      isSavingClass.value = false
     }
   }
 
   async function deleteClass(cls: SchoolClass) {
-    errorMessage.value = ''
-    successMessage.value = ''
     if (!confirm(`Opravdu chcete smazat třídu "${cls.name}"? Žáci zůstanou v seznamu bez přiřazené třídy.`)) {
       return
     }
 
-    savingClass.value = true
+    isSavingClass.value = true
     try {
-      await $fetch(`/api/teacher/classes/${cls.id}`, {
-        method: 'DELETE'
+      await $fetch(`${config.public.apiBase}/api/teacher/classes/${cls.id}`, {
+        method: 'DELETE',
+        credentials: 'include'
       })
 
       classes.value = classes.value.filter(c => c.id !== cls.id)
@@ -334,88 +434,95 @@
         selectedClassFilter.value = 'ALL'
       }
       if (assignForm.schoolClassId === cls.id) {
-        assignForm.schoolClassId = classes.value[0]?.id || ''
+        assignForm.schoolClassId = classes.value[0]?.id || NONE_VALUE
       }
       if (createForm.schoolClassId === cls.id) {
-        createForm.schoolClassId = classes.value[0]?.id || ''
+        createForm.schoolClassId = classes.value[0]?.id || NONE_VALUE
       }
       if (editingClassId.value === cls.id) {
         editingClassId.value = null
       }
-      successMessage.value = 'Třída byla smazána.'
+
+      toast.add({
+        title: 'Úspěch',
+        description: 'Třída byla úspěšně smazána.',
+        color: 'success'
+      })
 
       await Promise.all([loadClasses(true), loadStudents(true)])
-    } catch (err: any) {
-      errorMessage.value = err?.data?.message || err?.message || 'Nepodařilo se smazat třídu.'
+    } catch (error: any) {
+      toast.add({
+        title: 'Chyba',
+        description: getErrorMessage(error, 'Třídu se nepodařilo smazat.'),
+        color: 'error'
+      })
     } finally {
-      savingClass.value = false
+      isSavingClass.value = false
     }
   }
 
   async function assignExistingStudent() {
-    errorMessage.value = ''
-    successMessage.value = ''
-
     if (!assignForm.studentId) {
-      errorMessage.value = 'Vyberte prosím existujícího žáka ze seznamu našeptávače.'
+      toast.add({
+        title: 'Chyba',
+        description: 'Vyberte prosím existujícího žáka ze seznamu našeptávače.',
+        color: 'error'
+      })
       return
     }
 
-    savingStudent.value = true
+    isSavingStudent.value = true
     try {
-      const updated = await $fetch<StudentItem>(`/api/teacher/students/${assignForm.studentId}/assign-class`, {
+      const updated = await $fetch<StudentItem>(`${config.public.apiBase}/api/teacher/students/${assignForm.studentId}/assign-class`, {
         method: 'PUT',
         body: {
-          schoolClassId: assignForm.schoolClassId || null,
-          courseId: assignForm.courseId || null,
+          schoolClassId: toNullableId(assignForm.schoolClassId),
+          courseId: toNullableId(assignForm.courseId),
           note: assignForm.note.trim() || null
-        }
+        },
+        credentials: 'include'
       })
 
       students.value = sortStudentsList(
         students.value.map(s => (s.id === updated.id ? { ...s, ...updated } : s))
       )
 
-      if (updated.schoolClassId) {
-        selectedClassFilter.value = updated.schoolClassId
-      } else {
-        selectedClassFilter.value = 'ALL'
-      }
-
-      successMessage.value = `Žák ${updated.firstName} ${updated.lastName} byl přiřazen do třídy ${updated.schoolClassName || 'bez třídy'}.`
+      selectedClassFilter.value = updated.schoolClassId || 'ALL'
       studentSearchQuery.value = ''
       assignForm.studentId = ''
       assignForm.note = ''
 
+      toast.add({
+        title: 'Úspěch',
+        description: `Žák ${updated.firstName} ${updated.lastName} byl úspěšně přiřazen.`,
+        color: 'success'
+      })
+
       await Promise.all([loadClasses(true), loadStudents(true)])
-    } catch (err: any) {
-      console.error('Chyba při přiřazování třídy:', err)
-      errorMessage.value = err?.data?.message || err?.message || 'Nepodařilo se přiřadit žáka do třídy.'
+    } catch (error: any) {
+      toast.add({
+        title: 'Chyba',
+        description: getErrorMessage(error, 'Žáka se nepodařilo přiřadit do třídy.'),
+        color: 'error'
+      })
     } finally {
-      savingStudent.value = false
+      isSavingStudent.value = false
     }
   }
 
   async function createNewStudent() {
-    errorMessage.value = ''
-    successMessage.value = ''
-
-    if (!createForm.firstName.trim()) {
-      errorMessage.value = 'Vyplňte prosím křestní jméno žáka.'
-      return
-    }
-    if (!createForm.lastName.trim()) {
-      errorMessage.value = 'Vyplňte prosím příjmení žáka.'
-      return
-    }
-    if (!createForm.courseId) {
-      errorMessage.value = 'Vyberte prosím kurz.'
+    if (!createForm.firstName.trim() || !createForm.lastName.trim()) {
+      toast.add({
+        title: 'Chyba',
+        description: 'Vyplňte prosím jméno i příjmení žáka.',
+        color: 'error'
+      })
       return
     }
 
-    savingStudent.value = true
+    isSavingStudent.value = true
     try {
-      const created = await $fetch<StudentItem>('/api/teacher/students', {
+      const created = await $fetch<StudentItem>(`${config.public.apiBase}/api/teacher/students`, {
         method: 'POST',
         body: {
           firstName: createForm.firstName.trim(),
@@ -425,12 +532,13 @@
           guardianName: createForm.guardianName.trim() || null,
           guardianEmail: createForm.guardianEmail.trim() || null,
           guardianPhone: createForm.guardianPhone.trim() || null,
-          danceRole: createForm.danceRole || null,
+          danceRole: createForm.danceRole === NONE_VALUE ? null : createForm.danceRole,
           rotation: createForm.rotation,
-          schoolClassId: createForm.schoolClassId || null,
-          courseId: createForm.courseId,
+          schoolClassId: toNullableId(createForm.schoolClassId),
+          courseId: toNullableId(createForm.courseId),
           note: createForm.note.trim() || null
-        }
+        },
+        credentials: 'include'
       })
 
       students.value = sortStudentsList([
@@ -438,11 +546,7 @@
         created
       ])
 
-      if (created.schoolClassId) {
-        selectedClassFilter.value = created.schoolClassId
-      } else {
-        selectedClassFilter.value = 'ALL'
-      }
+      selectedClassFilter.value = created.schoolClassId || 'ALL'
 
       createForm.firstName = ''
       createForm.lastName = ''
@@ -451,18 +555,25 @@
       createForm.guardianName = ''
       createForm.guardianEmail = ''
       createForm.guardianPhone = ''
-      createForm.danceRole = ''
+      createForm.danceRole = NONE_VALUE
       createForm.rotation = true
       createForm.note = ''
 
-      successMessage.value = `Nový žák ${created.firstName} ${created.lastName} byl úspěšně vytvořen.`
+      toast.add({
+        title: 'Úspěch',
+        description: `Nový žák ${created.firstName} ${created.lastName} byl úspěšně vytvořen.`,
+        color: 'success'
+      })
 
-      await Promise.all([loadStudents(true), loadClasses(true)])
-    } catch (err: any) {
-      console.error('Chyba při vytváření žáka:', err)
-      errorMessage.value = err?.data?.message || err?.message || 'Nepodařilo se vytvořit nového žáka.'
+      await Promise.all([loadClasses(true), loadStudents(true)])
+    } catch (error: any) {
+      toast.add({
+        title: 'Chyba',
+        description: getErrorMessage(error, 'Nového žáka se nepodařilo vytvořit.'),
+        color: 'error'
+      })
     } finally {
-      savingStudent.value = false
+      isSavingStudent.value = false
     }
   }
 
@@ -473,440 +584,335 @@
     createForm.schoolClassId = cls.id
   }
 
-  const filteredStudents = computed(() => {
-    if (selectedClassFilter.value === 'ALL') {
-      return students.value
-    }
-    if (selectedClassFilter.value === 'UNASSIGNED') {
-      return students.value.filter(s => !s.schoolClassId)
-    }
-    return students.value.filter(s => s.schoolClassId === selectedClassFilter.value)
-  })
-
   onMounted(async () => {
     await Promise.all([loadClasses(), loadStudents(), loadCourses()])
   })
 </script>
 
 <template>
-  <div class="max-w-6xl mx-auto p-6 space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold">Správa tříd a žáků</h1>
-      <p class="text-sm text-gray-500">Přehled tříd, přiřazování existujících žáků do tříd i zakládání nových žáků</p>
-    </div>
+  <div>
+    <AppNavbar />
 
-    <div v-if="errorMessage"
-         role="alert"
-         class="p-3 rounded-lg bg-red-50 text-red-700 border border-red-200 text-sm font-medium">
-      {{ errorMessage }}
-    </div>
-
-    <div v-if="successMessage"
-         role="status"
-         class="p-3 rounded-lg bg-green-50 text-green-700 border border-green-200 text-sm font-medium">
-      {{ successMessage }}
-    </div>
-
-    <!-- 1. Přidat třídu -->
-    <section class="p-5 bg-white rounded-xl border border-gray-200 space-y-4">
-      <h2 class="text-lg font-semibold">1. Přidat třídu</h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <main class="bg-muted/30">
+      <div class="mx-auto min-h-[calc(100vh-5rem)] max-w-7xl px-6 py-10 space-y-8">
         <div>
-          <label class="block text-sm font-medium mb-1">Název třídy*</label>
-          <input v-model="newClass.name"
-                 type="text"
-                 placeholder="např. 8.C"
-                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+          <h1 class="text-3xl font-semibold tracking-tight text-highlighted">
+            Třídy a žáci
+          </h1>
+          <p class="mt-2 text-base text-muted">
+            Správa tříd, přiřazování žáků a zakládání nových žáků
+          </p>
         </div>
-        <div>
-          <label class="block text-sm font-medium mb-1">Třídní učitel (volitelné)</label>
-          <input v-model="newClass.teacherName"
-                 type="text"
-                 placeholder="např. Petr"
-                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium mb-1">Poznámka ke třídě (volitelné)</label>
-          <input v-model="newClass.note"
-                 type="text"
-                 placeholder="např. 24 dětí"
-                 class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-        </div>
-      </div>
-      <div>
-        <button type="button"
-                :disabled="savingClass"
-                @click="createClass"
-                class="px-4 py-2 rounded-lg bg-orange-600 text-white text-sm font-medium hover:bg-orange-700 disabled:opacity-50">
-          {{ savingClass ? 'Ukládám…' : 'Přidat třídu' }}
-        </button>
-      </div>
-    </section>
 
-    <!-- Přehled tříd -->
-    <section class="p-5 bg-white rounded-xl border border-gray-200 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-lg font-semibold">Přehled tříd</h2>
-          <p class="text-sm text-gray-500">Kliknutím na třídu ji vyberete pro přiřazení žáka i filtr seznamu</p>
-        </div>
-        <button v-if="selectedClassFilter !== 'ALL'"
-                type="button"
-                @click="selectedClassFilter = 'ALL'"
-                class="text-sm text-orange-600 hover:underline">
-          Zrušit filtr třídy (zobrazit všechny)
-        </button>
-      </div>
+        <!-- 1. Přidat třídu -->
+        <UCard>
+          <template #header>
+            <h2 class="text-lg font-semibold text-highlighted">
+              Přidat třídu
+            </h2>
+          </template>
 
-      <p v-if="loadingClasses" class="text-sm text-gray-500">Načítání tříd…</p>
-      <p v-else-if="classes.length === 0" class="text-sm text-gray-500">Zatím nejsou vytvořeny žádné třídy.</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <UFormField label="Název třídy*" required>
+              <UInput v-model="newClass.name" placeholder="např. 8.C" class="w-full" />
+            </UFormField>
 
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-        <div v-for="cls in classes"
-             :key="cls.id"
-             @click="selectClassCard(cls)"
-             class="p-4 rounded-xl border transition cursor-pointer"
-             :class="selectedClassFilter === cls.id
-            ? 'border-orange-500 bg-orange-50/50'
-            : 'border-gray-200 hover:border-gray-400'">
-          <div v-if="editingClassId === cls.id" class="space-y-2" @click.stop>
-            <input v-model="editClassForm.name"
-                   type="text"
-                   placeholder="Název třídy"
-                   class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm" />
-            <input v-model="editClassForm.teacherName"
-                   type="text"
-                   placeholder="Třídní učitel"
-                   class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm" />
-            <input v-model="editClassForm.note"
-                   type="text"
-                   placeholder="Poznámka"
-                   class="w-full border border-gray-300 rounded px-2.5 py-1.5 text-sm" />
-            <div class="flex gap-2 pt-1">
-              <button type="button"
-                      :disabled="savingClass"
-                      @click="saveEditClass(cls.id)"
-                      class="px-3 py-1 rounded bg-green-600 text-white text-xs font-medium hover:bg-green-700 disabled:opacity-50">
-                Uložit
-              </button>
-              <button type="button"
-                      @click="cancelEditClass"
-                      class="px-3 py-1 rounded bg-gray-200 text-gray-800 text-xs font-medium hover:bg-gray-300">
-                Zrušit
-              </button>
-            </div>
+            <UFormField label="Třídní učitel">
+              <UInput v-model="newClass.teacherName" placeholder="např. Petr" class="w-full" />
+            </UFormField>
+
+            <UFormField label="Poznámka ke třídě">
+              <UInput v-model="newClass.note" placeholder="např. 24 dětí" class="w-full" />
+            </UFormField>
           </div>
 
-          <div v-else class="flex items-start justify-between gap-2">
-            <div>
-              <div class="font-semibold text-base">{{ cls.name }}</div>
-              <div v-if="cls.teacherName" class="text-xs text-gray-600 mt-0.5">
-                Třídní učitel: {{ cls.teacherName }}
+          <template #footer>
+            <UButton color="primary"
+                     :loading="isSavingClass"
+                     :disabled="isSavingClass"
+                     @click="createClass">
+              Přidat třídu
+            </UButton>
+          </template>
+        </UCard>
+
+        <!-- Přehled tříd -->
+        <UCard>
+          <template #header>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-semibold text-highlighted">
+                  Přehled tříd
+                </h2>
+                <p class="text-sm text-muted">
+                  Kliknutím na třídu ji vyberete pro přiřazení žáka a filtr seznamu
+                </p>
               </div>
-              <div v-if="cls.note" class="text-xs text-gray-500 mt-0.5">
-                {{ cls.note }}
-              </div>
-              <div class="text-xs font-medium text-orange-700 mt-1.5">
-                Počet žáků: {{ cls.studentCount ?? 0 }}
-              </div>
+              <UButton v-if="selectedClassFilter !== 'ALL'"
+                       variant="ghost"
+                       size="sm"
+                       @click="selectedClassFilter = 'ALL'">
+                Zobrazit všechny žáky
+              </UButton>
             </div>
-            <div class="flex gap-1.5 shrink-0" @click.stop>
-              <button type="button"
-                      @click="startEditClass(cls)"
-                      class="px-2.5 py-1 text-xs border border-gray-300 rounded hover:bg-gray-100">
-                Upravit
-              </button>
-              <button type="button"
-                      @click="deleteClass(cls)"
-                      class="px-2.5 py-1 text-xs border border-red-200 text-red-600 rounded hover:bg-red-50">
-                Smazat
-              </button>
-            </div>
+          </template>
+
+          <div v-if="isLoadingClasses" class="py-6 text-sm text-muted">
+            Načítání tříd…
           </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- 2. Žáci: Přiřadit existujícího žáka / Vytvořit nového žáka -->
-    <section class="p-5 bg-white rounded-xl border border-gray-200 space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
-        <h2 class="text-lg font-semibold">2. Žáci a zařazení do třídy</h2>
+          <div v-else-if="classes.length === 0" class="py-6 text-sm text-muted">
+            Zatím nejsou vytvořeny žádné třídy.
+          </div>
 
-        <div class="inline-flex rounded-lg border border-gray-200 p-1 bg-gray-50">
-          <button type="button"
-                  @click="studentMode = 'assign'"
-                  class="px-3 py-1.5 text-sm font-medium rounded-md transition"
-                  :class="studentMode === 'assign'
-              ? 'bg-orange-600 text-white shadow-sm'
-              : 'text-gray-700 hover:text-gray-900'">
-            Přiřadit existujícího žáka do třídy
-          </button>
-          <button type="button"
-                  @click="studentMode = 'create'"
-                  class="px-3 py-1.5 text-sm font-medium rounded-md transition"
-                  :class="studentMode === 'create'
-              ? 'bg-orange-600 text-white shadow-sm'
-              : 'text-gray-700 hover:text-gray-900'">
-            + Vytvořit nového žáka
-          </button>
-        </div>
-      </div>
-
-      <!-- REŽIM A: Vyhledání existujícího žáka s našeptáváním podle písmen -->
-      <div v-if="studentMode === 'assign'" class="space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="relative lg:col-span-2">
-            <label class="block text-sm font-medium mb-1">Vybrat žáka (napište první písmeno nebo jméno)*</label>
-            <input v-model="studentSearchQuery"
-                   type="text"
-                   autocomplete="off"
-                   placeholder="Začněte psát např. A, Adéla, Novák…"
-                   @focus="showSuggestions = true"
-                   @input="onSearchInput"
-                   @blur="closeSuggestionsDelayed"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-
-            <!-- Dropdown našeptávače -->
-            <div v-if="showSuggestions"
-                 class="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
-              <div v-if="matchingStudents.length === 0" class="px-3 py-2.5 text-sm text-gray-500">
-                Žádný žák neodpovídá hledání „{{ studentSearchQuery }}“.
-              </div>
-              <button v-for="st in matchingStudents"
-                      :key="st.id"
-                      type="button"
-                      @mousedown.prevent="selectSuggestion(st)"
-                      class="w-full text-left px-3 py-2 text-sm hover:bg-orange-50 flex items-center justify-between border-b border-gray-100 last:border-b-0">
-                <div>
-                  <span class="font-medium">{{ st.firstName }} {{ st.lastName }}</span>
-                  <span v-if="st.dateOfBirth" class="text-xs text-gray-400 ml-2">({{ st.dateOfBirth }})</span>
+          <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div v-for="cls in classes"
+                 :key="cls.id"
+                 @click="selectClassCard(cls)"
+                 class="rounded-lg border p-4 transition cursor-pointer"
+                 :class="selectedClassFilter === cls.id
+                ? 'border-primary bg-primary/5'
+                : 'border-default hover:border-primary/50'">
+              <div v-if="editingClassId === cls.id" class="space-y-3" @click.stop>
+                <UInput v-model="editClassForm.name" placeholder="Název třídy" size="sm" />
+                <UInput v-model="editClassForm.teacherName" placeholder="Třídní učitel" size="sm" />
+                <UInput v-model="editClassForm.note" placeholder="Poznámka" size="sm" />
+                <div class="flex gap-2">
+                  <UButton size="xs"
+                           color="success"
+                           :loading="isSavingClass"
+                           @click="saveEditClass(cls.id)">
+                    Uložit
+                  </UButton>
+                  <UButton size="xs"
+                           color="neutral"
+                           variant="soft"
+                           @click="cancelEditClass">
+                    Zrušit
+                  </UButton>
                 </div>
-                <span class="text-xs px-2 py-0.5 rounded-full"
-                      :class="st.schoolClassName ? 'bg-orange-100 text-orange-800' : 'bg-gray-100 text-gray-600'">
-                  {{ st.schoolClassName || 'Bez třídy' }}
-                </span>
-              </button>
+              </div>
+
+              <div v-else class="flex items-start justify-between gap-2">
+                <div class="space-y-1">
+                  <div class="font-semibold text-highlighted">{{ cls.name }}</div>
+                  <div v-if="cls.teacherName" class="text-xs text-muted">
+                    Třídní: {{ cls.teacherName }}
+                  </div>
+                  <div v-if="cls.note" class="text-xs text-muted">
+                    {{ cls.note }}
+                  </div>
+                  <div class="text-xs font-medium text-primary pt-1">
+                    Počet žáků: {{ cls.studentCount ?? 0 }}
+                  </div>
+                </div>
+
+                <div class="flex gap-1.5 shrink-0" @click.stop>
+                  <UButton size="xs"
+                           color="neutral"
+                           variant="outline"
+                           @click="startEditClass(cls)">
+                    Upravit
+                  </UButton>
+                  <UButton size="xs"
+                           color="error"
+                           variant="outline"
+                           @click="deleteClass(cls)">
+                    Smazat
+                  </UButton>
+                </div>
+              </div>
+            </div>
+          </div>
+        </UCard>
+
+        <!-- 2. Přiřadit existujícího žáka / Vytvořit nového žáka -->
+        <UCard>
+          <template #header>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="text-lg font-semibold text-highlighted">
+                Žáci a zařazení do třídy
+              </h2>
+
+              <div class="flex gap-2">
+                <UButton size="sm"
+                         :color="studentMode === 'assign' ? 'primary' : 'neutral'"
+                         :variant="studentMode === 'assign' ? 'solid' : 'outline'"
+                         @click="studentMode = 'assign'">
+                  Přiřadit existujícího žáka
+                </UButton>
+                <UButton size="sm"
+                         :color="studentMode === 'create' ? 'primary' : 'neutral'"
+                         :variant="studentMode === 'create' ? 'solid' : 'outline'"
+                         @click="studentMode = 'create'">
+                  Vytvořit nového žáka
+                </UButton>
+              </div>
+            </div>
+          </template>
+
+          <div v-if="studentMode === 'assign'" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="relative lg:col-span-2">
+                <UFormField label="Vybrat žáka (napište první písmeno nebo jméno)*" required>
+                  <UInput v-model="studentSearchQuery"
+                          placeholder="Začněte psát např. A, Adéla, Novák…"
+                          autocomplete="off"
+                          class="w-full"
+                          @focus="showSuggestions = true"
+                          @update:model-value="onSearchInput"
+                          @blur="closeSuggestionsDelayed" />
+                </UFormField>
+
+                <div v-if="showSuggestions"
+                     class="absolute z-20 mt-1 w-full max-h-60 overflow-y-auto rounded-lg border border-default bg-default shadow-lg">
+                  <div v-if="matchingStudents.length === 0" class="px-3 py-2 text-sm text-muted">
+                    Žádný žák neodpovídá „{{ studentSearchQuery }}“.
+                  </div>
+                  <button v-for="st in matchingStudents"
+                          :key="st.id"
+                          type="button"
+                          @mousedown.prevent="selectSuggestion(st)"
+                          class="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 flex items-center justify-between border-b border-default last:border-b-0">
+                    <span class="font-medium text-highlighted">
+                      {{ st.firstName }} {{ st.lastName }}
+                    </span>
+                    <span class="text-xs text-muted">
+                      {{ st.schoolClassName || 'Bez třídy' }}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <UFormField label="Třída">
+                <USelect v-model="assignForm.schoolClassId"
+                         :items="classSelectItems"
+                         label-key="label"
+                         value-key="value"
+                         class="w-full" />
+              </UFormField>
+
+              <UFormField label="Kurz">
+                <USelect v-model="assignForm.courseId"
+                         :items="courseSelectItems"
+                         label-key="label"
+                         value-key="value"
+                         class="w-full" />
+              </UFormField>
+            </div>
+
+            <UFormField label="Poznámka">
+              <UInput v-model="assignForm.note" placeholder="např. přezůvky, alergie…" class="w-full" />
+            </UFormField>
+          </div>
+
+          <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <UFormField label="Křestní jméno*" required>
+              <UInput v-model="createForm.firstName" placeholder="např. Jan" class="w-full" />
+            </UFormField>
+
+            <UFormField label="Příjmení*" required>
+              <UInput v-model="createForm.lastName" placeholder="např. Novák" class="w-full" />
+            </UFormField>
+
+            <UFormField label="Datum narození">
+              <UInput v-model="createForm.dateOfBirth" type="date" class="w-full" />
+            </UFormField>
+
+            <UFormField label="Telefon žáka">
+              <UInput v-model="createForm.phoneNumber" placeholder="+420 777 123 456" class="w-full" />
+            </UFormField>
+
+            <UFormField label="Jméno zákonného zástupce">
+              <UInput v-model="createForm.guardianName" placeholder="např. Petr Novák" class="w-full" />
+            </UFormField>
+
+            <UFormField label="Telefon zákonného zástupce">
+              <UInput v-model="createForm.guardianPhone" placeholder="+420 601 234 567" class="w-full" />
+            </UFormField>
+
+            <UFormField label="E-mail zákonného zástupce">
+              <UInput v-model="createForm.guardianEmail" type="email" placeholder="rodic@example.cz" class="w-full" />
+            </UFormField>
+
+            <UFormField label="Taneční role">
+              <USelect v-model="createForm.danceRole"
+                       :items="roleOptions"
+                       label-key="label"
+                       value-key="value"
+                       class="w-full" />
+            </UFormField>
+
+            <UFormField label="Třída">
+              <USelect v-model="createForm.schoolClassId"
+                       :items="classSelectItems"
+                       label-key="label"
+                       value-key="value"
+                       class="w-full" />
+            </UFormField>
+
+            <UFormField label="Kurz">
+              <USelect v-model="createForm.courseId"
+                       :items="courseSelectItems"
+                       label-key="label"
+                       value-key="value"
+                       class="w-full" />
+            </UFormField>
+
+            <UFormField label="Poznámka">
+              <UInput v-model="createForm.note" placeholder="např. přezůvky, alergie…" class="w-full" />
+            </UFormField>
+
+            <div class="flex items-end pb-1">
+              <UCheckbox v-model="createForm.rotation" label="Střídání partnerů v kurzu (Rotation)" />
             </div>
           </div>
 
-          <div>
-            <label class="block text-sm font-medium mb-1">Cílová třída*</label>
-            <select v-model="assignForm.schoolClassId"
-                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
-              <option value="">-- Odebrat ze třídy (Bez třídy) --</option>
-              <option v-for="cls in classes" :key="cls.id" :value="cls.id">
-                {{ cls.name }}{{ cls.teacherName ? ` (${cls.teacherName})` : '' }}
-              </option>
-            </select>
-          </div>
+          <template #footer>
+            <UButton v-if="studentMode === 'assign'"
+                     color="primary"
+                     :loading="isSavingStudent"
+                     :disabled="isSavingStudent || !assignForm.studentId"
+                     @click="assignExistingStudent">
+              Přiřadit žáka do třídy
+            </UButton>
 
-          <div>
-            <label class="block text-sm font-medium mb-1">Kurz</label>
-            <select v-model="assignForm.courseId"
-                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
-              <option v-for="course in courses" :key="course.id" :value="course.id">
-                {{ course.name }}
-              </option>
-            </select>
-          </div>
-        </div>
+            <UButton v-else
+                     color="primary"
+                     :loading="isSavingStudent"
+                     :disabled="isSavingStudent"
+                     @click="createNewStudent">
+              Vytvořit nového žáka
+            </UButton>
+          </template>
+        </UCard>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-          <div>
-            <label class="block text-sm font-medium mb-1">Poznámka k žákovi (volitelné)</label>
-            <input v-model="assignForm.note"
-                   type="text"
-                   placeholder="např. přezůvky, alergie…"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
+        <!-- 3. Seznam žáků -->
+        <UCard :ui="{ body: 'p-0 sm:p-0' }">
+          <template #header>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h2 class="text-lg font-semibold text-highlighted">
+                Seznam žáků ({{ filteredStudents.length }})
+              </h2>
 
-          <div class="flex items-center gap-3">
-            <button type="button"
-                    :disabled="savingStudent || !assignForm.studentId"
-                    @click="assignExistingStudent"
-                    class="px-4 py-2 rounded-lg bg-orange-600 text-white text-sm font-medium hover:bg-orange-700 disabled:opacity-50">
-              {{ savingStudent ? 'Ukládám…' : 'Přiřadit žáka do třídy' }}
-            </button>
-            <span v-if="selectedExistingStudent" class="text-xs text-gray-600">
-              Vybrán: <strong>{{ selectedExistingStudent.firstName }} {{ selectedExistingStudent.lastName }}</strong>
-            </span>
+              <USelect v-model="selectedClassFilter"
+                       :items="filterClassItems"
+                       label-key="label"
+                       value-key="value"
+                       class="w-52" />
+            </div>
+          </template>
+
+          <UTable v-if="!isLoadingStudents && !errorMessage"
+                  :data="tableRows"
+                  :columns="studentColumns"
+                  class="w-full" />
+
+          <div v-else class="px-6 py-10 text-sm text-muted">
+            {{ errorMessage || 'Načítání seznamu žáků…' }}
           </div>
-        </div>
+        </UCard>
       </div>
-
-      <!-- REŽIM B: Vytvoření nového žáka se všemi údaji -->
-      <div v-else class="space-y-4">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-sm font-medium mb-1">Křestní jméno*</label>
-            <input v-model="createForm.firstName"
-                   type="text"
-                   placeholder="např. Jan"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Příjmení*</label>
-            <input v-model="createForm.lastName"
-                   type="text"
-                   placeholder="např. Novák"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Datum narození</label>
-            <input v-model="createForm.dateOfBirth"
-                   type="date"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Telefon žáka</label>
-            <input v-model="createForm.phoneNumber"
-                   type="text"
-                   placeholder="+420 777 123 456"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Jméno zákonného zástupce</label>
-            <input v-model="createForm.guardianName"
-                   type="text"
-                   placeholder="např. Petr Novák"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Telefon zákonného zástupce</label>
-            <input v-model="createForm.guardianPhone"
-                   type="text"
-                   placeholder="+420 601 234 567"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">E-mail zákonného zástupce</label>
-            <input v-model="createForm.guardianEmail"
-                   type="email"
-                   placeholder="rodic@example.cz"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Taneční role</label>
-            <select v-model="createForm.danceRole"
-                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
-              <option value="">-- Nevybráno --</option>
-              <option value="Leader">Leader (partner)</option>
-              <option value="Follower">Follower (partnerka)</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Třída</label>
-            <select v-model="createForm.schoolClassId"
-                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
-              <option value="">-- Bez třídy --</option>
-              <option v-for="cls in classes" :key="cls.id" :value="cls.id">
-                {{ cls.name }}{{ cls.teacherName ? ` (${cls.teacherName})` : '' }}
-              </option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Kurz*</label>
-            <select v-model="createForm.courseId"
-                    :disabled="loadingCourses || courses.length === 0"
-                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
-              <option v-if="courses.length === 0" value="">Žádné kurzy k dispozici</option>
-              <option v-for="course in courses" :key="course.id" :value="course.id">
-                {{ course.name }}
-              </option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Poznámka</label>
-            <input v-model="createForm.note"
-                   type="text"
-                   placeholder="např. přezůvky, alergie…"
-                   class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
-          </div>
-
-          <div class="flex items-center pt-6">
-            <label class="inline-flex items-center gap-2 text-sm cursor-pointer">
-              <input v-model="createForm.rotation" type="checkbox" class="rounded border-gray-300" />
-              <span>Střídání partnerů v kurzu (Rotation)</span>
-            </label>
-          </div>
-        </div>
-
-        <div>
-          <button type="button"
-                  :disabled="savingStudent"
-                  @click="createNewStudent"
-                  class="px-4 py-2 rounded-lg bg-orange-600 text-white text-sm font-medium hover:bg-orange-700 disabled:opacity-50">
-            {{ savingStudent ? 'Ukládám…' : 'Vytvořit nového žáka' }}
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. Seznam žáků -->
-    <section class="p-5 bg-white rounded-xl border border-gray-200 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">Seznam žáků ({{ filteredStudents.length }})</h2>
-
-        <div class="flex items-center gap-2">
-          <label for="class-filter-select" class="text-sm text-gray-600">Filtr třídy:</label>
-          <select id="class-filter-select"
-                  v-model="selectedClassFilter"
-                  class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white">
-            <option value="ALL">Všechny třídy</option>
-            <option value="UNASSIGNED">Bez třídy</option>
-            <option v-for="cls in classes" :key="cls.id" :value="cls.id">
-              {{ cls.name }}
-            </option>
-          </select>
-        </div>
-      </div>
-
-      <p v-if="loadingStudents" class="text-sm text-gray-500">Načítání seznamu žáků…</p>
-      <p v-else-if="filteredStudents.length === 0" class="text-sm text-gray-500">
-        Pro vybraný filtr zatím nejsou žádní žáci.
-      </p>
-
-      <div v-else class="overflow-x-auto">
-        <table class="w-full text-sm text-left border-collapse">
-          <thead>
-            <tr class="border-b border-gray-200 text-gray-500">
-              <th class="py-2.5 pr-4">Jméno a příjmení</th>
-              <th class="py-2.5 pr-4">Třída</th>
-              <th class="py-2.5 pr-4">Kurz</th>
-              <th class="py-2.5 pr-4">Role</th>
-              <th class="py-2.5 pr-4">Zákonný zástupce / Tel.</th>
-              <th class="py-2.5 pr-4">E-mail</th>
-              <th class="py-2.5">Poznámka</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="st in filteredStudents"
-                :key="st.id"
-                class="border-b border-gray-100 last:border-b-0">
-              <td class="py-2.5 pr-4 font-medium">{{ st.firstName }} {{ st.lastName }}</td>
-              <td class="py-2.5 pr-4">{{ st.schoolClassName || '—' }}</td>
-              <td class="py-2.5 pr-4">{{ st.courseName || '—' }}</td>
-              <td class="py-2.5 pr-4">{{ st.danceRole || '—' }}</td>
-              <td class="py-2.5 pr-4">
-                <span v-if="st.guardianName">{{ st.guardianName }}: </span>
-                <span>{{ st.guardianPhone || st.phoneNumber || '—' }}</span>
-              </td>
-              <td class="py-2.5 pr-4">{{ st.guardianEmail || '—' }}</td>
-              <td class="py-2.5">{{ st.note || '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+    </main>
   </div>
 </template>
