@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Olomove.Models.Users;
 using Olomove.Models.Courses;
+using Olomove.Models.Payments;
 using Olomove.Models;
 
 namespace Olomove.Data;
@@ -21,15 +22,16 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, Guid>
 
     public DbSet<CourseEnrollment> CourseEnrollments => Set<CourseEnrollment>();
     public DbSet<Student> Students => Set<Student>();
-    public DbSet<SchoolClass> SchoolClasses => Set<SchoolClass>();
 
     public DbSet<SavedPartner> SavedPartners => Set<SavedPartner>();
+    public DbSet<CreditPayment> CreditPayments => Set<CreditPayment>();
+    public DbSet<CreditAdjustment> CreditAdjustments => Set<CreditAdjustment>();
 
     public DbSet<AboutPage> AboutPages { get; set; }
 
-    public DbSet<ContactPage> ContactPages { get; set; }
+	public DbSet<ContactPage> ContactPages { get; set; }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+	protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
@@ -56,6 +58,44 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, Guid>
             .Property(courseSession => courseSession.Weekday)
             .HasConversion<string>()
             .HasMaxLength(9);
+
+        modelBuilder.Entity<CreditPayment>()
+            .Property(payment => payment.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        modelBuilder.Entity<CreditPayment>()
+            .Property(payment => payment.VariableSymbol)
+            .HasMaxLength(10);
+
+        modelBuilder.Entity<CreditPayment>()
+            .HasIndex(payment => payment.VariableSymbol)
+            .IsUnique();
+
+        modelBuilder.Entity<CreditPayment>()
+            .HasOne(payment => payment.User)
+            .WithMany()
+            .HasForeignKey(payment => payment.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<CreditAdjustment>(entity =>
+        {
+            entity.Property(adjustment => adjustment.Amount)
+                .HasPrecision(18, 2);
+
+            entity.Property(adjustment => adjustment.Note)
+                .HasMaxLength(250);
+
+            entity.HasOne(adjustment => adjustment.User)
+                .WithMany()
+                .HasForeignKey(adjustment => adjustment.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(adjustment => adjustment.AdminUser)
+                .WithMany()
+                .HasForeignKey(adjustment => adjustment.AdminUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<CourseInstructor>()
             .HasKey(courseInstructor => new
@@ -118,27 +158,6 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, Guid>
             .HasForeignKey(s => s.CourseId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Student může patřit do jedné třídy.
-        modelBuilder.Entity<Student>()
-            .HasOne(s => s.SchoolClass)
-            .WithMany(sc => sc.Students)
-            .HasForeignKey(s => s.SchoolClassId)
-            .OnDelete(DeleteBehavior.SetNull);
-
-        // Třída může mít přiřazeného učitele.
-        modelBuilder.Entity<SchoolClass>()
-            .HasOne(sc => sc.Teacher)
-            .WithMany()
-            .HasForeignKey(sc => sc.TeacherId)
-            .OnDelete(DeleteBehavior.SetNull);
-
-        // Třída může mít přiřazený výchozí kurz.
-        modelBuilder.Entity<SchoolClass>()
-            .HasOne(sc => sc.Course)
-            .WithMany()
-            .HasForeignKey(sc => sc.CourseId)
-            .OnDelete(DeleteBehavior.SetNull);
-
         // Student může mít jednoho přiřazeného učitele.
         // Učitel je uživatel systému s rolí Teacher.
         modelBuilder.Entity<Student>()
@@ -152,12 +171,5 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, Guid>
 
         modelBuilder.ApplyConfiguration(
             new Olomove.Data.Configurations.CourseEnrollmentConfiguration());
-
-        // Školní kurz může mít přiřazeného učitele (uživatele s rolí Teacher).
-        modelBuilder.Entity<Course>()
-            .HasOne(c => c.Teacher)
-            .WithMany()
-            .HasForeignKey(c => c.TeacherId)
-            .OnDelete(DeleteBehavior.SetNull);
     }
 }

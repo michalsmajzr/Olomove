@@ -20,10 +20,6 @@ public class Student
     public string? GuardianEmail { get; set; }
     public string? GuardianPhone { get; set; }
 
-    // Třída v databázi
-    public Guid? SchoolClassId { get; set; }
-    public SchoolClass? SchoolClass { get; set; }
-
     // Každý student je evidován v jednom kurzu
     public Guid CourseId { get; set; }
     public Course Course { get; set; } = null!;
