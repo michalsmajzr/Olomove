@@ -316,229 +316,205 @@ public class TeacherController : ControllerBase
     [HttpPut("students/{id:guid}/assign-class")]
     public async Task<IActionResult> AssignStudentClass(Guid id, [FromBody] JsonElement body)
     {
-        try
+        if (body.ValueKind != JsonValueKind.Object)
         {
-            if (body.ValueKind != JsonValueKind.Object)
-            {
-                return BadRequest(new { message = "Neplatný formát požadavku." });
-            }
-
-            var student = await _context.Students
-                .FirstOrDefaultAsync(s => s.Id == id);
-
-            if (student == null)
-            {
-                return NotFound(new { message = "Žák nebyl nalezen." });
-            }
-
-            var schoolClassId = GetGuidIgnoreCase(body, "schoolClassId", "SchoolClassId", "classId", "ClassId");
-            string schoolClassName = "";
-
-            if (schoolClassId.HasValue)
-            {
-                var schoolClass = await _context.SchoolClasses
-                    .FirstOrDefaultAsync(sc => sc.Id == schoolClassId.Value);
-
-                if (schoolClass == null)
-                {
-                    return BadRequest(new { message = "Vybraná třída neexistuje." });
-                }
-
-                student.SchoolClassId = schoolClass.Id;
-                schoolClassName = schoolClass.Name;
-            }
-            else
-            {
-                student.SchoolClassId = null;
-            }
-
-            var requestedCourseId = GetGuidIgnoreCase(body, "courseId", "CourseId");
-            if (requestedCourseId.HasValue)
-            {
-                var courseExists = await _context.Courses.AnyAsync(c => c.Id == requestedCourseId.Value);
-                if (courseExists)
-                {
-                    student.CourseId = requestedCourseId.Value;
-                }
-            }
-
-            var note = GetStringIgnoreCase(body, "note", "Note");
-            if (note != null)
-            {
-                student.Note = note;
-            }
-
-            student.UpdatedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
-
-            var courseName = await _context.Courses
-                .Where(c => c.Id == student.CourseId)
-                .Select(c => c.Name)
-                .FirstOrDefaultAsync() ?? "";
-
-            return Ok(new
-            {
-                id = student.Id,
-                firstName = student.FirstName,
-                lastName = student.LastName,
-                dateOfBirth = student.DateOfBirth,
-                phoneNumber = student.PhoneNumber ?? "",
-                guardianName = student.GuardianName ?? "",
-                guardianEmail = student.GuardianEmail ?? "",
-                guardianPhone = student.GuardianPhone ?? "",
-                schoolClassId = student.SchoolClassId,
-                schoolClassName,
-                courseId = student.CourseId,
-                courseName,
-                danceRole = student.DanceRole ?? "",
-                rotation = student.Rotation,
-                note = student.Note ?? ""
-            });
+            return BadRequest(new { message = "Neplatný formát požadavku." });
         }
-        catch (Exception ex)
+
+        var student = await _context.Students
+            .FirstOrDefaultAsync(s => s.Id == id);
+
+        if (student == null)
         {
-            var detail = ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, new { message = $"Chyba při přiřazování žáka: {detail}" });
+            return NotFound(new { message = "Žák nebyl nalezen." });
         }
+
+        var schoolClassId = GetGuidIgnoreCase(body, "schoolClassId", "SchoolClassId", "classId", "ClassId");
+        string schoolClassName = "";
+
+        if (schoolClassId.HasValue)
+        {
+            var schoolClass = await _context.SchoolClasses
+                .FirstOrDefaultAsync(sc => sc.Id == schoolClassId.Value);
+
+            if (schoolClass == null)
+            {
+                return BadRequest(new { message = "Vybraná třída neexistuje." });
+            }
+
+            student.SchoolClassId = schoolClass.Id;
+            schoolClassName = schoolClass.Name;
+        }
+        else
+        {
+            student.SchoolClassId = null;
+        }
+
+        var requestedCourseId = GetGuidIgnoreCase(body, "courseId", "CourseId");
+        if (requestedCourseId.HasValue)
+        {
+            var courseExists = await _context.Courses.AnyAsync(c => c.Id == requestedCourseId.Value);
+            if (courseExists)
+            {
+                student.CourseId = requestedCourseId.Value;
+            }
+        }
+
+        var note = GetStringIgnoreCase(body, "note", "Note");
+        if (note != null)
+        {
+            student.Note = note;
+        }
+
+        student.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        var courseName = await _context.Courses
+            .Where(c => c.Id == student.CourseId)
+            .Select(c => c.Name)
+            .FirstOrDefaultAsync() ?? "";
+
+        return Ok(new
+        {
+            id = student.Id,
+            firstName = student.FirstName,
+            lastName = student.LastName,
+            dateOfBirth = student.DateOfBirth,
+            phoneNumber = student.PhoneNumber ?? "",
+            guardianName = student.GuardianName ?? "",
+            guardianEmail = student.GuardianEmail ?? "",
+            guardianPhone = student.GuardianPhone ?? "",
+            schoolClassId = student.SchoolClassId,
+            schoolClassName,
+            courseId = student.CourseId,
+            courseName,
+            danceRole = student.DanceRole ?? "",
+            rotation = student.Rotation,
+            note = student.Note ?? ""
+        });
     }
 
     [HttpPost("students")]
     public async Task<IActionResult> CreateStudent([FromBody] JsonElement body)
     {
-        try
+        if (body.ValueKind != JsonValueKind.Object)
         {
-            if (body.ValueKind != JsonValueKind.Object)
-            {
-                return BadRequest(new { message = "Neplatný formát požadavku (očekáván JSON objekt)." });
-            }
-
-            var firstName = GetStringIgnoreCase(body, "firstName", "FirstName");
-            var lastName = GetStringIgnoreCase(body, "lastName", "LastName");
-            var fullName = GetStringIgnoreCase(body, "fullName", "FullName", "name", "Name");
-
-            if (string.IsNullOrWhiteSpace(firstName) && !string.IsNullOrWhiteSpace(fullName))
-            {
-                var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                firstName = parts.FirstOrDefault();
-                lastName = parts.Length > 1 ? string.Join(' ', parts.Skip(1)) : "-";
-            }
-
-            if (string.IsNullOrWhiteSpace(firstName))
-            {
-                return BadRequest(new { message = "Jméno žáka je povinné." });
-            }
-
-            lastName = string.IsNullOrWhiteSpace(lastName) ? "-" : lastName;
-
-            var phoneNumber = GetStringIgnoreCase(body, "phoneNumber", "PhoneNumber");
-            var guardianName = GetStringIgnoreCase(body, "guardianName", "GuardianName");
-            var guardianEmail = GetStringIgnoreCase(body, "guardianEmail", "GuardianEmail", "contact2", "Contact2");
-            var guardianPhone = GetStringIgnoreCase(body, "guardianPhone", "GuardianPhone", "contact1", "Contact1") ?? phoneNumber;
-            var note = GetStringIgnoreCase(body, "note", "Note");
-            var danceRole = GetStringIgnoreCase(body, "danceRole", "DanceRole");
-            var rotation = GetBoolIgnoreCase(body, "rotation", "Rotation");
-            var dateOfBirth = GetDateOnlyIgnoreCase(body, "dateOfBirth", "DateOfBirth");
-
-            var teacherId = GetCurrentUserId();
-
-            var schoolClassId = GetGuidIgnoreCase(body, "schoolClassId", "SchoolClassId", "classId", "ClassId");
-            if (schoolClassId.HasValue)
-            {
-                var classExists = await _context.SchoolClasses.AnyAsync(sc => sc.Id == schoolClassId.Value);
-                if (!classExists)
-                {
-                    return BadRequest(new { message = "Vybraná třída v databázi neexistuje." });
-                }
-            }
-
-            var requestedCourseId = GetGuidIgnoreCase(body, "courseId", "CourseId");
-            Guid courseId;
-            string courseName = "";
-
-            if (requestedCourseId.HasValue)
-            {
-                var course = await _context.Courses
-                    .Where(c => c.Id == requestedCourseId.Value)
-                    .Select(c => new { c.Id, c.Name })
-                    .FirstOrDefaultAsync();
-
-                if (course == null)
-                {
-                    return BadRequest(new { message = "Vybraný kurz v databázi neexistuje." });
-                }
-                courseId = course.Id;
-                courseName = course.Name;
-            }
-            else
-            {
-                var fallbackCourse = await _context.Courses
-                    .OrderBy(c => c.CreatedAt)
-                    .Select(c => new { c.Id, c.Name })
-                    .FirstOrDefaultAsync();
-
-                if (fallbackCourse == null)
-                {
-                    return BadRequest(new { message = "V databázi není vytvořen žádný kurz." });
-                }
-                courseId = fallbackCourse.Id;
-                courseName = fallbackCourse.Name;
-            }
-
-            var now = DateTime.UtcNow;
-            var student = new Student
-            {
-                Id = Guid.NewGuid(),
-                FirstName = firstName,
-                LastName = lastName,
-                DateOfBirth = dateOfBirth,
-                PhoneNumber = phoneNumber,
-                GuardianName = guardianName,
-                GuardianEmail = guardianEmail,
-                GuardianPhone = guardianPhone,
-                SchoolClassId = schoolClassId,
-                CourseId = courseId,
-                TeacherId = teacherId,
-                DanceRole = danceRole,
-                Rotation = rotation,
-                Note = note,
-                CreatedAt = now,
-                UpdatedAt = now
-            };
-
-            _context.Students.Add(student);
-            await _context.SaveChangesAsync();
-
-            var schoolClassName = student.SchoolClassId.HasValue
-                ? await _context.SchoolClasses
-                    .Where(sc => sc.Id == student.SchoolClassId.Value)
-                    .Select(sc => sc.Name)
-                    .FirstOrDefaultAsync() ?? ""
-                : "";
-
-            return Ok(new
-            {
-                id = student.Id,
-                firstName = student.FirstName,
-                lastName = student.LastName,
-                dateOfBirth = student.DateOfBirth,
-                phoneNumber = student.PhoneNumber ?? "",
-                guardianName = student.GuardianName ?? "",
-                guardianEmail = student.GuardianEmail ?? "",
-                guardianPhone = student.GuardianPhone ?? "",
-                schoolClassId = student.SchoolClassId,
-                schoolClassName,
-                courseId = student.CourseId,
-                courseName,
-                danceRole = student.DanceRole ?? "",
-                rotation = student.Rotation,
-                note = student.Note ?? ""
-            });
+            return BadRequest(new { message = "Neplatný formát požadavku (očekáván JSON objekt)." });
         }
-        catch (Exception ex)
+
+        var firstName = GetStringIgnoreCase(body, "firstName", "FirstName");
+        var lastName = GetStringIgnoreCase(body, "lastName", "LastName");
+        var fullName = GetStringIgnoreCase(body, "fullName", "FullName", "name", "Name");
+
+        if (string.IsNullOrWhiteSpace(firstName) && !string.IsNullOrWhiteSpace(fullName))
         {
-            var detail = ex.InnerException?.Message ?? ex.Message;
-            return StatusCode(500, new { message = $"Chyba při vytváření žáka: {detail}" });
+            var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            firstName = parts.FirstOrDefault();
+            lastName = parts.Length > 1 ? string.Join(' ', parts.Skip(1)) : "-";
         }
+
+        if (string.IsNullOrWhiteSpace(firstName))
+        {
+            return BadRequest(new { message = "Jméno žáka je povinné." });
+        }
+
+        lastName = string.IsNullOrWhiteSpace(lastName) ? "-" : lastName;
+
+        var phoneNumber = GetStringIgnoreCase(body, "phoneNumber", "PhoneNumber");
+        var guardianName = GetStringIgnoreCase(body, "guardianName", "GuardianName");
+        var guardianEmail = GetStringIgnoreCase(body, "guardianEmail", "GuardianEmail", "contact2", "Contact2");
+        var guardianPhone = GetStringIgnoreCase(body, "guardianPhone", "GuardianPhone", "contact1", "Contact1") ?? phoneNumber;
+        var note = GetStringIgnoreCase(body, "note", "Note");
+        var danceRole = GetStringIgnoreCase(body, "danceRole", "DanceRole");
+        var rotation = GetBoolIgnoreCase(body, "rotation", "Rotation");
+        var dateOfBirth = GetDateOnlyIgnoreCase(body, "dateOfBirth", "DateOfBirth");
+
+        var teacherId = GetCurrentUserId();
+
+        var schoolClassId = GetGuidIgnoreCase(body, "schoolClassId", "SchoolClassId", "classId", "ClassId");
+        if (schoolClassId.HasValue)
+        {
+            var classExists = await _context.SchoolClasses.AnyAsync(sc => sc.Id == schoolClassId.Value);
+            if (!classExists)
+            {
+                return BadRequest(new { message = "Vybraná třída v databázi neexistuje." });
+            }
+        }
+
+        var requestedCourseId = GetGuidIgnoreCase(body, "courseId", "CourseId");
+        Guid courseId;
+        string courseName = "";
+
+        if (requestedCourseId.HasValue)
+        {
+            var course = await _context.Courses.FirstOrDefaultAsync(c => c.Id == requestedCourseId.Value);
+            if (course == null)
+            {
+                return BadRequest(new { message = "Vybraný kurz v databázi neexistuje." });
+            }
+            courseId = course.Id;
+            courseName = course.Name;
+        }
+        else
+        {
+            var fallbackCourse = await _context.Courses.OrderBy(c => c.CreatedAt).FirstOrDefaultAsync();
+            if (fallbackCourse == null)
+            {
+                return BadRequest(new { message = "V databázi není vytvořen žádný kurz." });
+            }
+            courseId = fallbackCourse.Id;
+            courseName = fallbackCourse.Name;
+        }
+
+        var now = DateTime.UtcNow;
+        var student = new Student
+        {
+            Id = Guid.NewGuid(),
+            FirstName = firstName,
+            LastName = lastName,
+            DateOfBirth = dateOfBirth,
+            PhoneNumber = phoneNumber,
+            GuardianName = guardianName,
+            GuardianEmail = guardianEmail,
+            GuardianPhone = guardianPhone,
+            SchoolClassId = schoolClassId,
+            CourseId = courseId,
+            TeacherId = teacherId,
+            DanceRole = danceRole,
+            Rotation = rotation,
+            Note = note,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _context.Students.Add(student);
+        await _context.SaveChangesAsync();
+
+        var schoolClassName = student.SchoolClassId.HasValue
+            ? await _context.SchoolClasses
+                .Where(sc => sc.Id == student.SchoolClassId.Value)
+                .Select(sc => sc.Name)
+                .FirstOrDefaultAsync() ?? ""
+            : "";
+
+        return Ok(new
+        {
+            id = student.Id,
+            firstName = student.FirstName,
+            lastName = student.LastName,
+            dateOfBirth = student.DateOfBirth,
+            phoneNumber = student.PhoneNumber ?? "",
+            guardianName = student.GuardianName ?? "",
+            guardianEmail = student.GuardianEmail ?? "",
+            guardianPhone = student.GuardianPhone ?? "",
+            schoolClassId = student.SchoolClassId,
+            schoolClassName,
+            courseId = student.CourseId,
+            courseName,
+            danceRole = student.DanceRole ?? "",
+            rotation = student.Rotation,
+            note = student.Note ?? ""
+        });
     }
 
     [HttpGet("courses")]
