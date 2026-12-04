@@ -2,14 +2,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Olomove.Constants;
 using Olomove.Data;
-using Olomove.Models.Payments;
 using Olomove.Models.Users;
 
 namespace Olomove.Controllers.Admin;
 
 [ApiController]
-[Authorize(Roles = "Admin")]
+[Authorize(Roles = UserRoles.Admin)]
 [Route("api/admin/users")]
 public class UsersController(
     UserManager<User> userManager,
@@ -45,39 +45,12 @@ public class UsersController(
                 user.Id,
                 Name = $"{user.FirstName} {user.LastName}".Trim(),
                 user.Email,
-                Role = roles.FirstOrDefault() ?? "User",
+                Role = roles.FirstOrDefault() ?? UserRoles.User,
                 user.Credit
             });
         }
 
         return Ok(response);
-    }
-
-
-    [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> DeleteUser(Guid id)
-    {
-        var currentUserId = userManager.GetUserId(User);
-        if (currentUserId == id.ToString())
-        {
-            return BadRequest("Nelze smazat.");
-        }
-
-        var user = await userManager.FindByIdAsync(id.ToString());
-        if (user == null)
-            return NotFound("Uživatel nebyl nalezen.");
-
-        var roles = await userManager.GetRolesAsync(user);
-        if (roles.Contains("Admin"))
-            return BadRequest("Nelze smazat administrátora.");
-
-        var result = await userManager.DeleteAsync(user);
-        if (!result.Succeeded)
-        {
-            return BadRequest("Uživatele se nepodařilo smazat.");
-        }
-
-        return NoContent();
     }
 
     public class ChangeRoleRequest
@@ -88,15 +61,16 @@ public class UsersController(
     [HttpPut("{id:guid}/role")]
     public async Task<IActionResult> ChangeRole(Guid id, [FromBody] ChangeRoleRequest request)
     {
-        if (request.Role.Equals("Admin", StringComparison.OrdinalIgnoreCase))
+        if (request.Role.Equals(UserRoles.Admin, StringComparison.OrdinalIgnoreCase))
         {
             return BadRequest("Roli Administrátor nelze takto přiřadit.");
         }
 
-        if (!request.Role.Equals("Instructor", StringComparison.OrdinalIgnoreCase)
-            && !request.Role.Equals("User", StringComparison.OrdinalIgnoreCase))
+        if (!request.Role.Equals(UserRoles.Instructor, StringComparison.OrdinalIgnoreCase)
+            && !request.Role.Equals(UserRoles.Teacher, StringComparison.OrdinalIgnoreCase)
+            && !request.Role.Equals(UserRoles.User, StringComparison.OrdinalIgnoreCase))
         {
-            return BadRequest("Povolené role jsou pouze 'Instructor' a 'User'.");
+            return BadRequest("Povolené role jsou 'Instructor', 'Teacher' a 'User'.");
         }
 
         var currentUserId = userManager.GetUserId(User);
@@ -112,7 +86,7 @@ public class UsersController(
         }
 
         var currentRoles = await userManager.GetRolesAsync(user);
-        if (currentRoles.Contains("Admin"))
+        if (currentRoles.Contains(UserRoles.Admin))
         {
             return BadRequest("Nelze změnit roli jinému administrátorovi.");
         }
@@ -136,8 +110,7 @@ public class UsersController(
             return BadRequest($"Role '{request.Role}' neexistuje nebo se ji nepodařilo přiřadit.");
         }
 
-        var isInstructor = request.Role.Equals("Instructor", StringComparison.OrdinalIgnoreCase)
-                           || request.Role.Equals("Teacher", StringComparison.OrdinalIgnoreCase);
+        var isInstructor = request.Role.Equals(UserRoles.Instructor, StringComparison.OrdinalIgnoreCase);
 
         if (!isInstructor)
         {
@@ -153,60 +126,5 @@ public class UsersController(
         }
 
         return NoContent();
-    }
-
-    [HttpPost("{id:guid}/adjust-credit")]
-    public async Task<IActionResult> AdjustCredit(Guid id, [FromBody] AdjustCreditRequest request)
-    {
-        if (request.Amount == 0)
-        {
-            return BadRequest("Částka nesmí být nulová.");
-        }
-
-        await using var transaction = await dbContext.Database.BeginTransactionAsync();
-
-        var user = await dbContext.Users.FindAsync(id);
-        if (user is null)
-        {
-            return NotFound("Uživatel nebyl nalezen.");
-        }
-
-        if (!await userManager.IsInRoleAsync(user, "User"))
-        {
-            return BadRequest("Kredit lze upravovat pouze uživatelům.");
-        }
-
-        var updatedCredit = user.Credit + request.Amount;
-        if (updatedCredit < 0)
-        {
-            return BadRequest("Uživatel nemůže mít záporný kredit.");
-        }
-
-        var adminIdClaim = userManager.GetUserId(User);
-        Guid? adminUserId = Guid.TryParse(adminIdClaim, out var parsedAdminId)
-            ? parsedAdminId
-            : null;
-
-        user.Credit = updatedCredit;
-
-        var adjustment = new CreditAdjustment
-        {
-            UserId = user.Id,
-            AdminUserId = adminUserId,
-            Amount = decimal.Round(request.Amount, 2),
-            Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim()
-        };
-
-        dbContext.CreditAdjustments.Add(adjustment);
-        await dbContext.SaveChangesAsync();
-        await transaction.CommitAsync();
-
-        return Ok(new { user.Credit });
-    }
-
-    public class AdjustCreditRequest
-    {
-        public decimal Amount { get; set; }
-        public string? Note { get; set; }
     }
 }
