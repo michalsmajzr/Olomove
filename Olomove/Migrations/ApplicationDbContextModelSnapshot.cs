@@ -137,6 +137,9 @@ namespace Olomove.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("IntroImage")
+                        .HasColumnType("text");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -700,6 +703,9 @@ namespace Olomove.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AboutMe")
+                        .HasColumnType("text");
+
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
@@ -728,6 +734,9 @@ namespace Olomove.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Lessons")
+                        .HasColumnType("text");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
 
@@ -750,6 +759,12 @@ namespace Olomove.Migrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Photo")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PublicEmail")
+                        .HasColumnType("text");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");

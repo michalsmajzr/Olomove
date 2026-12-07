@@ -6,6 +6,8 @@ public class AboutPage
 {
     public int Id { get; set; }
 
+    public string? IntroImage { get; set; }
+
     [Required, MaxLength(200)]
     public string Title { get; set; } = "Olomove taneční studio";
 

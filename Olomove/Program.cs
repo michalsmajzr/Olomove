@@ -3,6 +3,7 @@ using Olomove.Data;
 using Microsoft.AspNetCore.Identity;
 using System.Text.Json.Serialization;
 using Olomove.Models.Users;
+using Olomove.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +13,14 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton<GoogleTokenValidator>();
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.SameSite = builder.Environment.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+});
 
 // configure PostgreSQL database access
 builder.Services.AddDbContext<ApplicationDbContext>(options =>

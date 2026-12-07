@@ -23,7 +23,12 @@ public class PublicLecturersController(ApplicationDbContext dbContext) : Control
             .Select(user => new
             {
                 user.Id,
-                Name = (user.FirstName + " " + user.LastName).Trim()
+                Name = (user.FirstName + " " + user.LastName).Trim(),
+                user.AboutMe,
+                user.Lessons,
+                Email = user.PublicEmail,
+                user.PhoneNumber,
+                user.Photo
             })
             .ToListAsync();
 

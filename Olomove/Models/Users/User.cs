@@ -9,6 +9,11 @@ public class User : IdentityUser<Guid>
 
     public required string LastName { get; set; }
 
+    public string? AboutMe { get; set; }
+    public string? Lessons { get; set; }
+    public string? PublicEmail { get; set; }
+    public string? Photo { get; set; }
+
     public decimal Credit { get; set; } = 0;
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
