@@ -185,7 +185,24 @@ public class PaymentsController(ApplicationDbContext context) : ControllerBase
             })
             .ToListAsync();
 
+        var schoolPayments = await context.SchoolCoursePayments.AsNoTracking()
+            .Select(p => new
+            {
+                Id = $"school-{p.Id}",
+                PaymentId = (Guid?)null,
+                Kind = "CoursePayment",
+                Status = "Completed",
+                UserId = p.UserId,
+                UserName = $"{p.User.FirstName} {p.User.LastName}".Trim(),
+                UserEmail = p.User.Email,
+                p.Amount,
+                CreditDelta = -p.Amount,
+                VariableSymbol = (string?)null,
+                Note = (string?)("Úhrada celého školního kurzu: " + p.Course.Name),
+                OccurredAt = p.CreatedAt
+            }).ToListAsync();
         var combined = payments
+            .Concat(schoolPayments)
             .Concat(adjustments)
             .OrderByDescending(x => x.OccurredAt)
             .ToList();

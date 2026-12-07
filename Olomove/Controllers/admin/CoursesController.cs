@@ -25,6 +25,7 @@ public class CoursesController(
             {
                 course.Id,
                 course.Name,
+                course.CourseType,
                 course.Capacity,
                 course.Level,
                 course.StartDate,

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +11,7 @@ using Olomove.Models.Users;
 namespace Olomove.Controllers.Profile;
 
 [ApiController]
-[Authorize(Roles = UserRoles.User)]
+[Authorize(Roles = "User,Teacher")]
 [Route("api/user/history")]
 public class UserHistoryController(
     ApplicationDbContext context,
@@ -120,7 +120,13 @@ public class UserHistoryController(
             a.CreatedAt
         ));
 
+        var schoolPayments = await context.SchoolCoursePayments.AsNoTracking()
+            .Where(p => p.UserId == user.Id).Include(p => p.Course).ToListAsync();
+        var schoolHistory = schoolPayments.Select(p => new HistoryEntryDto(
+            $"school-{p.Id}", "CoursePayment", "Completed", p.Course.Name,
+            "Úhrada celého školního kurzu", -p.Amount, null, p.CreatedAt));
         var items = topUps
+            .Concat(schoolHistory)
             .Concat(coursePayments)
             .Concat(refunds)
             .Concat(manualAdjustments)

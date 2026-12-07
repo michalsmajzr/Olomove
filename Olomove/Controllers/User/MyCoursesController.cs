@@ -9,7 +9,7 @@ using Olomove.Models.Users;
 namespace Olomove.Controllers.Profile;
 
 [ApiController]
-[Authorize(Roles = "User")]
+[Authorize(Roles = "User,Teacher")]
 [Route("api/user/my-courses")]
 public class MyCoursesController(
     ApplicationDbContext context,

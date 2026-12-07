@@ -94,9 +94,10 @@ public class UsersController(
         }
 
         if (!request.Role.Equals("Instructor", StringComparison.OrdinalIgnoreCase)
+            && !request.Role.Equals("Teacher", StringComparison.OrdinalIgnoreCase)
             && !request.Role.Equals("User", StringComparison.OrdinalIgnoreCase))
         {
-            return BadRequest("Povolené role jsou pouze 'Instructor' a 'User'.");
+            return BadRequest("Povolené role jsou pouze 'Instructor', 'Teacher' a 'User'.");
         }
 
         var currentUserId = userManager.GetUserId(User);
