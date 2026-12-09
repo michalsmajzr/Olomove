@@ -22,8 +22,11 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, Guid>
 
     public DbSet<CourseEnrollment> CourseEnrollments => Set<CourseEnrollment>();
     public DbSet<Student> Students => Set<Student>();
+    public DbSet<StudentImportBatch> StudentImportBatches => Set<StudentImportBatch>();
+    public DbSet<Classroom> Classrooms => Set<Classroom>();
 
     public DbSet<SavedPartner> SavedPartners => Set<SavedPartner>();
+    public DbSet<SchoolCoursePayment> SchoolCoursePayments => Set<SchoolCoursePayment>();
     public DbSet<CreditPayment> CreditPayments => Set<CreditPayment>();
     public DbSet<CreditAdjustment> CreditAdjustments => Set<CreditAdjustment>();
 
@@ -34,6 +37,31 @@ public class ApplicationDbContext : IdentityDbContext<User, Role, Guid>
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<SchoolCoursePayment>(entity =>
+        {
+            entity.HasIndex(p => p.CourseId).IsUnique();
+            entity.Property(p => p.Amount).HasPrecision(18, 2);
+            entity.HasOne(p => p.Course).WithMany().HasForeignKey(p => p.CourseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(p => p.User).WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Classroom>(entity =>
+        {
+            entity.Property(classroom => classroom.Name).HasMaxLength(100).IsRequired();
+            entity.Property(classroom => classroom.ClassTeacherName).HasMaxLength(200);
+            entity.Property(classroom => classroom.Note).HasMaxLength(1000);
+
+            entity.HasOne(classroom => classroom.Teacher)
+                .WithMany()
+                .HasForeignKey(classroom => classroom.TeacherId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Student>()
+            .HasOne(student => student.Classroom)
+            .WithMany(classroom => classroom.Students)
+            .HasForeignKey(student => student.ClassroomId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<CourseDanceStyle>()
             .HasKey(courseDanceStyle => new

@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:17-alpine
+    container_name: postgres-olomove
     environment:
       POSTGRES_DB: olomove
       POSTGRES_USER: olomove
@@ -17,7 +18,7 @@ services:
 
   pgadmin:
     image: dpage/pgadmin4:9.8
-    container_name: pgadmin-training-planner
+    container_name: pgadmin-olomove
     restart: always
     environment:
       PGADMIN_DEFAULT_EMAIL: demo@example.com

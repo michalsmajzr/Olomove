@@ -64,6 +64,14 @@ function formatTime(value: string) {
   return value.slice(0, 5)
 }
 
+function formatWeekday(value: string | number): string {
+  const names = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+  const labels = ['Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota', 'Neděle']
+  const normalized = String(value).trim().toLowerCase()
+  const index = /^[0-6]$/.test(normalized) ? Number(normalized) : names.indexOf(normalized)
+  return labels[index] ?? 'Den neuveden'
+}
+
 function formatInstructor(
   instructor: string | Instructor
 ) {
@@ -281,6 +289,9 @@ const registrationClosed = computed(() => {
                   <h2 class="text-xl font-semibold">
                     Rozvrh lekcí
                   </h2>
+                  <p v-if="course.sessions?.length" class="mt-2 text-sm text-muted">
+                    Lekce se opakují každý týden v uvedené dny od {{ formatDate(course.startDate) }} do {{ formatDate(course.endDate) }} včetně.
+                  </p>
                 </template>
 
                 <div
@@ -294,7 +305,7 @@ const registrationClosed = computed(() => {
                   >
                     <div>
                       <p class="font-medium">
-                        {{ session.weekday }}
+                        {{ formatWeekday(session.weekday) }}
                       </p>
 
                       <p class="text-sm text-muted">

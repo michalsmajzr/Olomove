@@ -137,6 +137,9 @@ namespace Olomove.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("IntroImage")
+                        .HasColumnType("text");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -487,6 +490,67 @@ namespace Olomove.Migrations
                     b.ToTable("CreditPayments");
                 });
 
+            modelBuilder.Entity("Olomove.Models.Payments.SchoolCoursePayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("SchoolCoursePayments");
+                });
+
+            modelBuilder.Entity("Olomove.Models.Users.Classroom", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClassTeacherName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherId");
+
+                    b.ToTable("Classrooms");
+                });
+
             modelBuilder.Entity("Olomove.Models.Users.Role", b =>
                 {
                     b.Property<Guid>("Id")
@@ -555,7 +619,10 @@ namespace Olomove.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("CourseId")
+                    b.Property<Guid?>("ClassroomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CourseId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -601,6 +668,8 @@ namespace Olomove.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClassroomId");
+
                     b.HasIndex("CourseId");
 
                     b.HasIndex("TeacherId");
@@ -608,11 +677,34 @@ namespace Olomove.Migrations
                     b.ToTable("Students");
                 });
 
+            modelBuilder.Entity("Olomove.Models.Users.StudentImportBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ImportedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StudentImportBatches");
+                });
+
             modelBuilder.Entity("Olomove.Models.Users.User", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("AboutMe")
+                        .HasColumnType("text");
 
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
@@ -642,6 +734,9 @@ namespace Olomove.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Lessons")
+                        .HasColumnType("text");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
 
@@ -664,6 +759,12 @@ namespace Olomove.Migrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("Photo")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PublicEmail")
+                        .HasColumnType("text");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
@@ -850,6 +951,36 @@ namespace Olomove.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Olomove.Models.Payments.SchoolCoursePayment", b =>
+                {
+                    b.HasOne("Olomove.Models.Courses.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Olomove.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Olomove.Models.Users.Classroom", b =>
+                {
+                    b.HasOne("Olomove.Models.Users.User", "Teacher")
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Teacher");
+                });
+
             modelBuilder.Entity("Olomove.Models.Users.SavedPartner", b =>
                 {
                     b.HasOne("Olomove.Models.Users.User", "OwnerUser")
@@ -863,16 +994,22 @@ namespace Olomove.Migrations
 
             modelBuilder.Entity("Olomove.Models.Users.Student", b =>
                 {
+                    b.HasOne("Olomove.Models.Users.Classroom", "Classroom")
+                        .WithMany("Students")
+                        .HasForeignKey("ClassroomId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Olomove.Models.Courses.Course", "Course")
                         .WithMany("Students")
                         .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("Olomove.Models.Users.User", "Teacher")
                         .WithMany()
                         .HasForeignKey("TeacherId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Classroom");
 
                     b.Navigation("Course");
 
@@ -900,6 +1037,11 @@ namespace Olomove.Migrations
             modelBuilder.Entity("Olomove.Models.Courses.Room", b =>
                 {
                     b.Navigation("CourseSessions");
+                });
+
+            modelBuilder.Entity("Olomove.Models.Users.Classroom", b =>
+                {
+                    b.Navigation("Students");
                 });
 
             modelBuilder.Entity("Olomove.Models.Users.SavedPartner", b =>

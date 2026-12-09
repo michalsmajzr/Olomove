@@ -20,12 +20,14 @@ public class Student
     public string? GuardianEmail { get; set; }
     public string? GuardianPhone { get; set; }
 
-    // Každý student je evidován v jednom kurzu
-    public Guid CourseId { get; set; }
-    public Course Course { get; set; } = null!;
+    // Kurz lze přiřadit i později po importu.
+    public Guid? CourseId { get; set; }
+    public Course? Course { get; set; }
 
     // Učitel s rolí Teacher (nikoliv Instructor)
     public Guid? TeacherId { get; set; }
+    public Guid? ClassroomId { get; set; }
+    public Classroom? Classroom { get; set; }
     public User? Teacher { get; set; }
 
     // Taneční role

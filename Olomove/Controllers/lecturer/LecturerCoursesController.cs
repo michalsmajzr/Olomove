@@ -334,9 +334,9 @@ public class LecturerCoursesController(
                     ? s.Teacher.FirstName + " " + s.Teacher.LastName
                     : null,
                 s.CourseId,
-                CourseName = s.Course.Name,
-                StartDate = s.Course.StartDate,
-                EndDate = s.Course.EndDate,
+                CourseName = s.Course!.Name,
+                StartDate = s.Course!.StartDate,
+                EndDate = s.Course!.EndDate,
                 s.Note,
                 s.CreatedAt,
                 s.UpdatedAt

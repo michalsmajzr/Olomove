@@ -11,6 +11,10 @@ type LecturerProfile = {
   fullName: string
   email: string | null
   phoneNumber: string | null
+  aboutMe: string | null
+  lessons: string | null
+  publicEmail: string | null
+  photo: string | null
   createdAt: string
 }
 
@@ -29,9 +33,15 @@ const {
 const form = reactive({
   firstName: '',
   lastName: '',
-  phoneNumber: ''
+  phoneNumber: '',
+  aboutMe: '',
+  lessons: '',
+  publicEmail: '',
+  photo: ''
 })
 
+const isProcessingPhoto = ref(false)
+const photoError = ref('')
 const isEditing = ref(false)
 const isSaving = ref(false)
 const saveError = ref('')
@@ -44,6 +54,10 @@ watch(
     form.firstName = value.firstName ?? ''
     form.lastName = value.lastName ?? ''
     form.phoneNumber = value.phoneNumber ?? ''
+    form.aboutMe = value.aboutMe ?? ''
+    form.lessons = value.lessons ?? ''
+    form.publicEmail = value.publicEmail ?? ''
+    form.photo = value.photo ?? ''
   },
   { immediate: true }
 )
@@ -85,8 +99,13 @@ function startEditing() {
   form.firstName = profile.value.firstName ?? ''
   form.lastName = profile.value.lastName ?? ''
   form.phoneNumber = profile.value.phoneNumber ?? ''
+  form.aboutMe = profile.value.aboutMe ?? ''
+  form.lessons = profile.value.lessons ?? ''
+  form.publicEmail = profile.value.publicEmail ?? ''
+  form.photo = profile.value.photo ?? ''
 
   saveError.value = ''
+  photoError.value = ''
   isEditing.value = true
 }
 
@@ -96,13 +115,56 @@ function cancelEditing() {
   form.firstName = profile.value.firstName ?? ''
   form.lastName = profile.value.lastName ?? ''
   form.phoneNumber = profile.value.phoneNumber ?? ''
+  form.aboutMe = profile.value.aboutMe ?? ''
+  form.lessons = profile.value.lessons ?? ''
+  form.publicEmail = profile.value.publicEmail ?? ''
+  form.photo = profile.value.photo ?? ''
 
   saveError.value = ''
+  photoError.value = ''
   isEditing.value = false
 }
 
+async function uploadPhoto(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  photoError.value = ''
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    photoError.value = 'Vyberte JPG, PNG nebo WebP do 10 MB.'
+    input.value = ''
+    return
+  }
+  isProcessingPhoto.value = true
+  const url = URL.createObjectURL(file)
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = 900
+    canvas.height = 1350
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Canvas unavailable')
+    // Center crop to the same portrait ratio used by the public cards.
+    const scale = Math.max(canvas.width / image.width, canvas.height / image.height)
+    const width = canvas.width / scale
+    const height = canvas.height / scale
+    context.drawImage(image, (image.width - width) / 2, (image.height - height) / 2, width, height, 0, 0, 900, 1350)
+    const photo = canvas.toDataURL('image/webp', 0.85)
+    if (!photo.startsWith('data:image/webp;base64,') || photo.length > 2000000) throw new Error('Image too large')
+    form.photo = photo
+  } catch {
+    photoError.value = 'Fotografii se nepodařilo zpracovat. Vyberte jiný obrázek.'
+  } finally {
+    URL.revokeObjectURL(url)
+    isProcessingPhoto.value = false
+    input.value = ''
+  }
+}
+
 async function saveProfile() {
-  if (isSaving.value) return
+  if (!isEditing.value || isSaving.value || isProcessingPhoto.value) return
 
   saveError.value = ''
 
@@ -141,7 +203,11 @@ async function saveProfile() {
         body: {
           firstName,
           lastName,
-          phoneNumber: phoneNumber || null
+          phoneNumber: phoneNumber || null,
+          aboutMe: form.aboutMe.trim() || null,
+          lessons: form.lessons.trim() || null,
+          publicEmail: form.publicEmail.trim() || null,
+          photo: form.photo || null
         }
       }
     )
@@ -153,8 +219,13 @@ async function saveProfile() {
     form.firstName = updated.firstName
     form.lastName = updated.lastName
     form.phoneNumber = updated.phoneNumber ?? ''
+    form.aboutMe = updated.aboutMe ?? ''
+    form.lessons = updated.lessons ?? ''
+    form.publicEmail = updated.publicEmail ?? ''
+    form.photo = updated.photo ?? ''
 
     isEditing.value = false
+    void refreshNuxtData('public-lecturers')
 
     toast.add({
       title: 'Profil aktualizován',
@@ -164,11 +235,15 @@ async function saveProfile() {
     })
   } catch (err: any) {
     const responseData = err?.data
+    const validationErrors = responseData?.errors
+    const validationMessage = validationErrors && typeof validationErrors === 'object'
+      ? Object.values(validationErrors).flat().join(' ')
+      : ''
 
     saveError.value =
       (typeof responseData === 'string'
         ? responseData
-        : responseData?.message ||
+        : validationMessage || responseData?.message ||
           responseData?.title) ||
       'Profil se nepodařilo uložit. Zkuste to znovu.'
 
@@ -261,7 +336,8 @@ async function saveProfile() {
                 <div
                   class="flex size-20 shrink-0 items-center justify-center rounded-full bg-orange-100 text-2xl font-semibold text-orange-600"
                 >
-                  {{ initials }}
+                  <img v-if="profile.photo" :src="profile.photo" :alt="displayName" class="size-20 rounded-full object-cover">
+                  <span v-else>{{ initials }}</span>
                 </div>
 
                 <!-- Jméno -->
@@ -464,6 +540,52 @@ async function saveProfile() {
                 </div>
               </UCard>
 
+              <UCard>
+                <template #header>
+                  <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="text-lg font-semibold">Veřejný profil lektora</h2>
+                  </div>
+                </template>
+                <form id="lecturer-profile-form" class="space-y-6" :aria-busy="isSaving || isProcessingPhoto" @submit.prevent="saveProfile">
+                  <fieldset :disabled="isSaving" class="min-w-0 space-y-6">
+                  <p class="text-sm text-muted">Tyto údaje a telefon se zobrazují návštěvníkům v sekci Lektoři.</p>
+                  <div>
+                    <label for="lecturer-photo" class="mb-2 block text-sm font-medium">Fotografie</label>
+                    <img v-if="isEditing ? form.photo : profile.photo" :src="(isEditing ? form.photo : profile.photo) || ''" alt="Náhled fotografie lektora" class="mb-4 aspect-[2/3] w-48 rounded-lg object-cover">
+                    <template v-if="isEditing">
+                      <input id="lecturer-photo" type="file" accept="image/jpeg,image/png,image/webp" class="block w-full text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-orange-50 file:px-4 file:py-2 file:text-orange-700" :disabled="isProcessingPhoto || isSaving" @change="uploadPhoto">
+                      <p class="mt-2 text-xs text-muted">Vyberte JPG, PNG nebo WebP do 10 MB. Fotka se automaticky ořízne na střed a uloží jako WebP, 900 × 1350 px (2:3). Před uložením zkontrolujte náhled.</p>
+                      <p v-if="isProcessingPhoto" class="mt-2 text-sm text-muted" role="status">Zpracování fotografie…</p>
+                      <p v-if="photoError" class="mt-2 text-sm text-red-600" role="alert">{{ photoError }}</p>
+                      <UButton v-if="form.photo" type="button" class="mt-3" color="neutral" variant="outline" :disabled="isProcessingPhoto || isSaving" @click="form.photo = ''; photoError = ''">Odstranit fotografii</UButton>
+                    </template>
+                    <p v-else-if="!profile.photo" class="text-sm text-muted">Zatím nevyplněno.</p>
+                  </div>
+                  <div>
+                    <label for="lecturer-about" class="mb-2 block text-sm font-medium">Něco o mně</label>
+                    <UTextarea v-if="isEditing" id="lecturer-about" v-model="form.aboutMe" :rows="5" :maxlength="4000" class="w-full" />
+                    <p v-else class="whitespace-pre-line text-muted">{{ profile.aboutMe || 'Zatím nevyplněno.' }}</p>
+                  </div>
+                  <div>
+                    <label for="lecturer-lessons" class="mb-2 block text-sm font-medium">Lekce</label>
+                    <UTextarea v-if="isEditing" id="lecturer-lessons" v-model="form.lessons" :rows="3" :maxlength="2000" class="w-full" placeholder="Jaké tance a lekce vedete?" />
+                    <p v-else class="whitespace-pre-line text-muted">{{ profile.lessons || 'Zatím nevyplněno.' }}</p>
+                  </div>
+                  <div>
+                    <label for="lecturer-public-email" class="mb-2 block text-sm font-medium">Kontaktní e-mail pro veřejnost</label>
+                    <UInput v-if="isEditing" id="lecturer-public-email" v-model="form.publicEmail" type="email" :maxlength="254" class="w-full" placeholder="vas@email.cz" />
+                    <p v-else class="text-muted">{{ profile.publicEmail || 'Zatím nevyplněno.' }}</p>
+                  </div>
+                  <div>
+                    <label for="lecturer-public-phone" class="mb-2 block text-sm font-medium">Kontaktní telefon pro veřejnost</label>
+                    <UInput v-if="isEditing" id="lecturer-public-phone" v-model="form.phoneNumber" type="tel" :maxlength="30" class="w-full" placeholder="+420 777 123 456" />
+                    <p v-else class="text-muted">{{ profile.phoneNumber || 'Zatím nevyplněno.' }}</p>
+                  </div>
+                  </fieldset>
+                  <UButton :to="`/lecturers/${profile.id}`" variant="outline" icon="i-lucide-external-link">Zobrazit veřejný profil</UButton>
+                </form>
+              </UCard>
+
               <!-- Chyba při ukládání -->
               <UAlert
                 v-if="saveError && isEditing"
@@ -481,7 +603,7 @@ async function saveProfile() {
                 <UButton
                   color="neutral"
                   variant="outline"
-                  :disabled="isSaving"
+                  :disabled="isSaving || isProcessingPhoto"
                   @click="cancelEditing"
                 >
                   Zrušit
@@ -489,10 +611,11 @@ async function saveProfile() {
 
                 <UButton
                   icon="i-lucide-save"
+                  type="submit"
+                  form="lecturer-profile-form"
                   color="primary"
                   :loading="isSaving"
-                  :disabled="isSaving"
-                  @click="saveProfile"
+                  :disabled="isSaving || isProcessingPhoto"
                 >
                   Uložit změny
                 </UButton>

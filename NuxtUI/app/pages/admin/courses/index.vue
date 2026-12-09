@@ -6,6 +6,7 @@ definePageMeta({
 type CourseRow = {
   id: string
   name: string
+  courseType: string
   capacity: number
   level: number
   startDate: string
@@ -44,6 +45,7 @@ function formatDate(date: string) {
 
 const columns = [
   { accessorKey: 'name', header: 'Název kurzu' },
+  { accessorKey: 'courseType', header: 'Typ kurzu' },
   { accessorKey: 'instructors', header: 'Lektoři' },
   { accessorKey: 'period', header: 'Období kurzu' },
   { accessorKey: 'capacity', header: 'Kapacita' },
@@ -111,6 +113,8 @@ function handleRowSelect(rowOrEvent: { original?: CourseRow; id?: string } | Eve
 
     <main class="bg-muted/30">
       <div class="mx-auto min-h-[calc(100vh-5rem)] max-w-7xl px-6 py-10">
+        <AdminBreadcrumbs />
+
         <div class="mb-8 flex items-center justify-between">
           <div>
             <h1 class="text-3xl font-semibold tracking-tight text-highlighted">
@@ -170,6 +174,9 @@ function handleRowSelect(rowOrEvent: { original?: CourseRow; id?: string } | Eve
                     @select="handleRowSelect"
                     class="w-full"
                     :ui="{ th: 'cursor-default hover:bg-transparent', tr: 'cursor-pointer', tbody: '[&>tr]:hover:bg-elevated/50' }">
+              <template #courseType-cell="{ row }">
+                {{ row.original.courseType === 'school' ? 'Školní kurz' : 'Běžný kurz' }}
+              </template>
               <template #capacity-cell="{ row }">
                 {{ row.original.capacity }} míst
               </template>

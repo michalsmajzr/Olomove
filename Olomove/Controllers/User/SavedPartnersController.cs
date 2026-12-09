@@ -9,7 +9,7 @@ using Olomove.Models.Users;
 namespace Olomove.Controllers.Partners;
 
 [ApiController]
-[Authorize(Roles = "User")]
+[Authorize(Roles = "User,Teacher")]
 [Route("api/user/saved-partners")]
 public class SavedPartnersController(
     ApplicationDbContext context,

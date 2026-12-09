@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { authRedirect } from '~/utils/authRedirect'
+
 const config = useRuntimeConfig()
 const toast = useToast()
 const loading = ref(false)
@@ -14,16 +16,7 @@ async function login() {
       method: 'POST', credentials: 'include', body: form
     })
 
-    const redirectPath =
-      user.roles.includes('Admin')
-        ? '/admin/users'
-        : user.roles.includes('Instructor')
-          ? '/lecturer'
-          : user.roles.includes('User')
-            ? '/profile'
-            : '/'
-
-    await navigateTo(redirectPath)
+    await navigateTo(authRedirect(user.roles))
   } catch (error: unknown) {
     const response = error as { data?: { message?: string } }
 
@@ -77,8 +70,9 @@ async function login() {
         </div>-->
         <UButton block type="submit" size="lg" :loading="loading" label="Přihlásit se" class="cursor-pointer" />
       </UForm>
+      <GoogleSignInButton />
       <p class="text-center text-slate-500">Nemáte účet? <NuxtLink to="/signup" class="cursor-pointer text-primary underline">Zaregistrujte se</NuxtLink></p>
-      <p class="text-center text-sm text-slate-500">Přihlášením souhlasíte s našimi obchodními podmínkami.</p>
+      <PrivacyNotice />
     </div>
   </AuthLayout>
 </template>

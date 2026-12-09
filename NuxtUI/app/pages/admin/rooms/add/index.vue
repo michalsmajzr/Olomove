@@ -63,6 +63,8 @@ async function addNewRoom() {
 
     <main class="bg-muted/30">
       <div class="mx-auto min-h-[calc(100vh-5rem)] max-w-7xl px-6 py-10">
+        <AdminBreadcrumbs :items="[{ label: 'Správa sálů', to: '/admin/rooms' }, { label: 'Přidat nový sál' }]" />
+
         <div class="mb-8">
           <h1 class="text-3xl font-semibold tracking-tight text-highlighted">Přidat nový sál</h1>
           <p class="mt-2 text-base text-muted">Formulář pro přidání nového sálu</p>

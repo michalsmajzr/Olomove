@@ -2,6 +2,8 @@
   import QRCode from 'qrcode'
 
   definePageMeta({ middleware: 'user' })
+  const authUser = useState<{ roles: string[] } | null>('auth-user', () => null)
+  const isTeacher = computed(() => authUser.value?.roles.includes('Teacher') ?? false)
 
   type CourseSession = {
     weekday: string | number
@@ -116,8 +118,11 @@
     })
   const { data: partners, pending: partnersPending, error: partnersError, refresh: refreshPartners } =
     useFetch<SavedPartner[]>('/api/user/saved-partners', {
-      credentials: 'include', server: false
+      credentials: 'include', server: false, immediate: false, watch: false
     })
+  watch(authUser, (user) => {
+    if (user && !isTeacher.value) void refreshPartners()
+  }, { immediate: true })
 
   const { data: historyEntries, pending: historyPending, error: historyError, refresh: refreshHistory } =
     useFetch<HistoryEntry[]>('/api/user/history', {
@@ -510,19 +515,19 @@
 
         <!-- Přehledné záložky podle návrhu. -->
         <div class="mb-7 grid max-w-4xl grid-cols-2 gap-1 rounded-xl bg-muted/50 p-1 sm:grid-cols-3 md:grid-cols-5">
-          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center', padding: { sm: '', md: '' } }" class="px-3 py-3" :class="selectedTab === 'courses' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'courses'">
+          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center' }" class="px-3 py-3" :class="selectedTab === 'courses' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'courses'">
             Moje lekce
           </UButton>
-          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center', padding: { sm: '', md: '' } }" class="px-3 py-3" :class="selectedTab === 'calendar' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'calendar'">
+          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center' }" class="px-3 py-3" :class="selectedTab === 'calendar' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'calendar'">
             Můj kalendář
           </UButton>
-          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center', padding: { sm: '', md: '' } }" class="px-3 py-3" :class="selectedTab === 'topup' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'topup'; fetchPendingPayments()">
+          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center' }" class="px-3 py-3" :class="selectedTab === 'topup' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'topup'; fetchPendingPayments()">
             Dobití
           </UButton>
-          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center', padding: { sm: '', md: '' } }" class="px-3 py-3" :class="selectedTab === 'history' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'history'; refreshHistory()">
+          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center' }" class="px-3 py-3" :class="selectedTab === 'history' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'history'; refreshHistory()">
             Historie kreditů
           </UButton>
-          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center', padding: { sm: '', md: '' } }" class="px-3 py-3" :class="selectedTab === 'edit' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'edit'">
+          <UButton type="button" color="neutral" variant="ghost" :ui="{ base: 'cursor-pointer justify-center' }" class="px-3 py-3" :class="selectedTab === 'edit' ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''" @click="selectedTab = 'edit'">
             Mé údaje
           </UButton>
         </div>
@@ -693,14 +698,7 @@
                 </UButton>
               </div>
 
-              <UAlert v-if="coursesError && selectedTab !== 'topup' && selectedTab !== 'history'" color="error" title="Kurzy a kredity se nepodařilo načíst">
-                <template #actions>
-                  <UButton color="error" variant="outline" @click="refreshCourses()">Zkusit znovu</UButton>
-                </template>
-              </UAlert>
-              <p v-else-if="coursesPending && !coursesData && selectedTab !== 'topup' && selectedTab !== 'history'" class="py-8 text-center text-muted">Načítání…</p>
-
-              <p v-else-if="historyPending && !historyEntries" class="py-8 text-center text-muted">
+              <p v-if="historyPending && !historyEntries" class="py-8 text-center text-muted">
                 Načítání historie kreditů…
               </p>
 
@@ -746,6 +744,7 @@
               </div>
             </div>
 
+            <TeacherCoursePayments v-else-if="isTeacher" @changed="refreshCourses(); refreshHistory()" />
             <div v-else class="space-y-6">
               <!-- Moje lekce: velké přehledné karty podle inspiračního obrázku. -->
               <div class="flex flex-wrap items-center justify-between gap-3">
@@ -883,7 +882,7 @@
               </form>
             </UCard>
 
-            <UCard>
+            <UCard v-if="!isTeacher">
               <template #header>
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <h2 class="text-lg font-semibold">Moji partneři</h2>
@@ -906,7 +905,6 @@
                            variant="outline"
                            color="neutral"
                            size="sm"
-                           @click="startEditing(partner)"
                            :to="`/our-dances/my-partners?edit=${partner.id}`"
                            :ui="{ base: 'mt-1 cursor-pointer' }">
                     Upravit
