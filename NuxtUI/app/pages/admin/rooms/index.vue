@@ -53,6 +53,8 @@ onMounted(async () => {
 
     <main class="bg-muted/30">
       <div class="mx-auto min-h-[calc(100vh-5rem)] max-w-7xl px-6 py-10">
+        <AdminBreadcrumbs :items="[{ label: 'Správa sálů' }]" />
+
         <div class="flex items-center justify-between mb-8">
           <div>
             <h1 class="text-3xl font-semibold tracking-tight text-highlighted">

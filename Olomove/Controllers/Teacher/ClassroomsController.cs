@@ -61,9 +61,17 @@ public class ClassroomsController(
             })
             .FirstOrDefaultAsync();
 
-        return classroom is null
-            ? NotFound()
-            : Ok(classroom);
+        if (classroom is null) return NotFound();
+
+        var courses = await dbContext.Students
+            .AsNoTracking()
+            .Where(s => s.ClassroomId == id && s.TeacherId == teacherId && s.CourseId != null)
+            .GroupBy(s => new { Id = s.CourseId!.Value, s.Course!.Name })
+            .Select(group => new { group.Key.Id, group.Key.Name, StudentCount = group.Count() })
+            .OrderBy(course => course.Name)
+            .ToListAsync();
+
+        return Ok(new { classroom.Id, classroom.Name, classroom.ClassTeacherName, classroom.Note, Courses = courses });
     }
 
     [HttpPut("{id:guid}")]
@@ -90,6 +98,74 @@ public class ClassroomsController(
         await dbContext.SaveChangesAsync();
 
         return NoContent();
+    }
+
+    [HttpPost("{id:guid}/enroll")]
+    public async Task<IActionResult> EnrollClassroom(Guid id, EnrollClassroomRequest request)
+    {
+        if (!Guid.TryParse(userManager.GetUserId(User), out var teacherId))
+        {
+            return Unauthorized();
+        }
+
+        if (!await dbContext.Classrooms.AnyAsync(c => c.Id == id && c.TeacherId == teacherId))
+        {
+            return NotFound();
+        }
+
+        if (!await dbContext.Courses.AnyAsync(c => c.Id == request.CourseId && c.CourseType == "school"))
+        {
+            ModelState.AddModelError(nameof(request.CourseId), "Vyberte existující školní kurz.");
+            return ValidationProblem(ModelState);
+        }
+
+        var students = await dbContext.Students
+            .Where(s => s.ClassroomId == id && s.TeacherId == teacherId)
+            .ToListAsync();
+        if (students.Count == 0)
+        {
+            return Problem(statusCode: StatusCodes.Status400BadRequest, detail: "Třída nemá žádné žáky k přihlášení.");
+        }
+
+        var updatedCount = 0;
+        var now = DateTimeOffset.UtcNow;
+        foreach (var student in students)
+        {
+            if (student.CourseId == request.CourseId) continue;
+            student.CourseId = request.CourseId;
+            student.UpdatedAt = now;
+            updatedCount++;
+        }
+
+        await dbContext.SaveChangesAsync();
+        return Ok(new { StudentCount = students.Count, UpdatedCount = updatedCount });
+    }
+
+    [HttpDelete("{id:guid}/courses/{courseId:guid}")]
+    public async Task<IActionResult> UnenrollClassroom(Guid id, Guid courseId)
+    {
+        if (!Guid.TryParse(userManager.GetUserId(User), out var teacherId))
+        {
+            return Unauthorized();
+        }
+
+        if (!await dbContext.Classrooms.AnyAsync(c => c.Id == id && c.TeacherId == teacherId))
+        {
+            return NotFound();
+        }
+
+        var students = await dbContext.Students
+            .Where(s => s.ClassroomId == id && s.TeacherId == teacherId && s.CourseId == courseId)
+            .ToListAsync();
+        var now = DateTimeOffset.UtcNow;
+        foreach (var student in students)
+        {
+            student.CourseId = null;
+            student.UpdatedAt = now;
+        }
+
+        await dbContext.SaveChangesAsync();
+        return Ok(new { StudentCount = students.Count });
     }
 
     [HttpDelete("{id:guid}")]

@@ -7,13 +7,46 @@ const route = useRoute()
 const classroomId = String(route.params.id)
 const isLoading = ref(true)
 const loadError = ref('')
+type ClassroomCourse = { id: string; name: string; studentCount: number }
+const courses = ref<ClassroomCourse[]>([])
+const unenrollingCourse = ref<ClassroomCourse | null>(null)
+const isUnenrollOpen = ref(false)
+const isUnenrolling = ref(false)
+const unenrollError = ref('')
+
+function confirmUnenroll(course: ClassroomCourse) {
+  unenrollingCourse.value = course
+  unenrollError.value = ''
+  isUnenrollOpen.value = true
+}
+
+async function unenrollCourse() {
+  if (!unenrollingCourse.value || isUnenrolling.value) return
+  isUnenrolling.value = true
+  unenrollError.value = ''
+  const courseId = unenrollingCourse.value.id
+  try {
+    const result = await $fetch<{ studentCount: number }>('/api/teacher/classrooms/' + classroomId + '/courses/' + courseId, {
+      method: 'DELETE', credentials: 'include'
+    })
+    courses.value = courses.value.filter(course => course.id !== courseId)
+    isUnenrollOpen.value = false
+    toast.add({ title: 'Třída odhlášena z kurzu', description: `Odhlášeno žáků: ${result.studentCount}.`, color: 'success' })
+  } catch (error: unknown) {
+    const response = error as { data?: { detail?: string } }
+    unenrollError.value = response.data?.detail || 'Třídu se nepodařilo odhlásit z kurzu.'
+  } finally {
+    isUnenrolling.value = false
+  }
+}
 
 onMounted(async () => {
   try {
-    const classroom = await $fetch<{ name: string; classTeacherName: string | null; note: string | null }>('/api/teacher/classrooms/' + classroomId, { credentials: 'include' })
+    const classroom = await $fetch<{ name: string; classTeacherName: string | null; note: string | null; courses: ClassroomCourse[] }>('/api/teacher/classrooms/' + classroomId, { credentials: 'include' })
     form.name = classroom.name
     form.classTeacherName = classroom.classTeacherName ?? ''
     form.note = classroom.note ?? ''
+    courses.value = classroom.courses ?? []
   } catch {
     loadError.value = 'Třídu se nepodařilo načíst nebo k ní nemáte přístup.'
   } finally {
@@ -110,6 +143,31 @@ async function saveClassroom() {
             </template>
           </UCard>
         </form>
+        <UCard v-if="!isLoading && !loadError" class="mt-6" :ui="{ header: 'p-6 sm:p-6', body: 'space-y-4 p-6 sm:p-6' }">
+          <template #header>
+            <h2 class="text-lg font-semibold text-highlighted">Kurzy třídy</h2>
+            <p class="mt-1 text-sm text-muted">Kurzy, do kterých jsou aktuálně přiřazeni žáci této třídy.</p>
+          </template>
+          <div v-for="course in courses" :key="course.id" class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="font-medium text-highlighted">{{ course.name }}</p>
+              <p class="text-sm text-muted">Počet žáků třídy v kurzu: {{ course.studentCount }}</p>
+            </div>
+            <UButton :label="'Odhlásit z kurzu „' + course.name + '“'" color="error" variant="outline" class="cursor-pointer" @click="confirmUnenroll(course)" />
+          </div>
+          <p v-if="!courses.length" class="text-sm text-muted">Žáci této třídy nejsou přihlášeni do žádného kurzu.</p>
+        </UCard>
+
+        <UModal v-model:open="isUnenrollOpen" title="Odhlásit třídu z kurzu" :dismissible="!isUnenrolling" :close="!isUnenrolling" :ui="{ footer: 'justify-end' }">
+          <template #body>
+            <p class="text-sm text-muted">Opravdu chcete odhlásit žáky třídy „{{ form.name }}“ z kurzu „{{ unenrollingCourse?.name }}“? Odhlášení se týká pouze žáků této třídy v tomto kurzu. Žáci zůstanou ve třídě.</p>
+            <UAlert v-if="unenrollError" class="mt-4" color="error" :description="unenrollError" />
+          </template>
+          <template #footer>
+            <UButton label="Zrušit" color="neutral" variant="outline" :disabled="isUnenrolling" @click="isUnenrollOpen = false" />
+            <UButton label="Odhlásit z kurzu" color="error" :loading="isUnenrolling" :disabled="isUnenrolling" @click="unenrollCourse" />
+          </template>
+        </UModal>
       </div>
     </main>
   </div>

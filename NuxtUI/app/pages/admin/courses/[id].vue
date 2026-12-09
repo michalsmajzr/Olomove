@@ -38,6 +38,7 @@ const isDeleting = ref(false)
 const isDeleteModalOpen = ref(false)
 const errorMessage = ref('')
 const courseId = computed(() => String(route.params.id))
+const showParticipants = ref(false)
 
 const form = reactive({
   name: '',
@@ -302,6 +303,8 @@ async function deleteCourse() {
 
   <main class="bg-muted/30">
     <div class="mx-auto min-h-[calc(100vh-5rem)] max-w-7xl px-6 py-10">
+      <AdminBreadcrumbs :items="[{ label: 'Upravit kurz' }]" />
+
       <div class="flex items-center justify-between mb-8">
         <div>
           <h1 class="text-3xl font-semibold tracking-tight text-highlighted">
@@ -321,6 +324,33 @@ async function deleteCourse() {
         </div>
       </div>
 
+      <div class="mb-7 inline-flex max-w-full gap-1 rounded-xl bg-muted/50 p-1" role="group" aria-label="Zobrazení kurzu">
+        <UButton
+          type="button"
+          color="neutral"
+          variant="ghost"
+          :ui="{ base: 'cursor-pointer justify-center' }"
+          class="px-4 py-2.5"
+          :class="!showParticipants ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''"
+          :aria-pressed="!showParticipants"
+          :disabled="isLoading || !!errorMessage"
+          @click="showParticipants = false"
+        >
+          Nastavení kurzu
+        </UButton>
+        <UButton type="button"
+                 color="neutral"
+                 variant="ghost"
+                 :ui="{ base: 'cursor-pointer justify-center' }"
+                 class="px-4 py-2"
+                 :class="showParticipants ? 'bg-orange-500 text-white hover:bg-orange-500 hover:text-white' : ''"
+                 :aria-pressed="showParticipants"
+                 :disabled="isLoading || !!errorMessage"
+                 @click="showParticipants = true">
+          Seznam účastníků
+        </UButton>
+      </div>
+
       <div v-if="isLoading" class="rounded-xl border border-default bg-default p-6 text-sm text-muted shadow-sm">
         Načítání kurzu…
       </div>
@@ -328,6 +358,11 @@ async function deleteCourse() {
       <div v-else-if="errorMessage" class="rounded-xl border border-default bg-default p-6 text-sm text-error shadow-sm">
         {{ errorMessage }}
       </div>
+
+      <AdminCourseParticipants
+        v-else-if="showParticipants"
+        :course-id="courseId"
+      />
 
       <form
         v-else

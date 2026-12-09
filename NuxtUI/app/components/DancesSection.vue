@@ -1,5 +1,6 @@
 
 <script setup lang="ts">
+const props = withDefaults(defineProps<{ schoolOnly?: boolean }>(), { schoolOnly: false })
 type CourseSession = {
   weekday: number | string
   startsAt: string
@@ -124,7 +125,8 @@ function formatPrice(price: number) {
 // Načtení kurzů z API
 onMounted(async () => {
   try {
-    courses.value = await $fetch<Course[]>('/api/courses')
+    const result = await $fetch<Course[]>('/api/courses')
+    courses.value = props.schoolOnly ? result.filter(course => course.courseType === 'school') : result
   } catch {
     errorMessage.value = 'Kurzy se nepodařilo načíst.'
   } finally {
@@ -143,11 +145,11 @@ onMounted(async () => {
         <!-- Nadpis -->
         <div class="mb-10">
           <h2 class="text-3xl font-semibold tracking-tight text-highlighted">
-            Naše tance
+            {{ schoolOnly ? 'Přehled kurzů' : 'Naše tance' }}
           </h2>
 
           <p class="mt-2 text-base text-muted">
-            Vyberte si z naší nabídky tanečních kurzů.
+            {{ schoolOnly ? 'Prohlédněte si nabídku školních kurzů. Třídu přihlásíte v sekci Třídy a žáci.' : 'Vyberte si z naší nabídky tanečních kurzů.' }}
           </p>
         </div>
 
@@ -406,7 +408,7 @@ onMounted(async () => {
                   size="lg"
                   block
                 >
-                  Zobrazit detail a přihlásit se
+                  {{ schoolOnly ? 'Zobrazit detail kurzu' : 'Zobrazit detail a přihlásit se' }}
                 </UButton>
               </div>
 

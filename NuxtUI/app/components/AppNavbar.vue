@@ -109,6 +109,7 @@ const instructorMenuItems = [
 
 const teacherMenuItems = [
   { label: 'Rozvrh', to: '/teacher', exact: true },
+  { label: 'Přehled kurzů', to: '/teacher/courses' },
   { label: 'Třídy a žáci', to: '/teacher/classes' },
   { label: 'Kontakty', to: '/contacts' }
 ]

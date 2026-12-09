@@ -210,7 +210,7 @@ public class StudentsController(
             .AsNoTracking()
             .Where(c => c.CourseType == "school")
             .OrderBy(c => c.Name)
-            .Select(c => new { c.Id, c.Name })
+            .Select(c => new { c.Id, c.Name, c.StartDate, c.EndDate })
             .ToListAsync();
 
         return Ok(courses);

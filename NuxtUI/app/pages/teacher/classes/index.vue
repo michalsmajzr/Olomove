@@ -25,6 +25,54 @@ const deletingClassroom = ref<ClassroomRow | null>(null)
 const isDeleteModalOpen = ref(false)
 const isDeleting = ref(false)
 const deleteError = ref('')
+const enrollingClassroom = ref<ClassroomRow | null>(null)
+const isEnrollModalOpen = ref(false)
+const schoolCourses = ref<{ id: string; name: string; startDate: string; endDate: string }[]>([])
+function formatCourseDate(value: string) {
+  return new Date(value + 'T12:00:00').toLocaleDateString('cs-CZ')
+}
+const courseOptions = computed(() => schoolCourses.value.map(course => ({
+  label: `${course.name} (${formatCourseDate(course.startDate)} – ${formatCourseDate(course.endDate)})`, value: course.id
+})))
+const selectedCourseId = ref<string>()
+const isLoadingCourses = ref(false)
+const isEnrolling = ref(false)
+const enrollError = ref('')
+
+async function openEnrollment(classroom: ClassroomRow) {
+  enrollingClassroom.value = classroom
+  selectedCourseId.value = undefined
+  enrollError.value = ''
+  schoolCourses.value = []
+  isEnrollModalOpen.value = true
+  isLoadingCourses.value = true
+  try {
+    schoolCourses.value = await $fetch<typeof schoolCourses.value>('/api/teacher/students/school-courses', { credentials: 'include' })
+  } catch {
+    enrollError.value = 'Školní kurzy se nepodařilo načíst. Zavřete dialog a zkuste to znovu.'
+  } finally {
+    isLoadingCourses.value = false
+  }
+}
+
+async function enrollClassroom() {
+  if (!enrollingClassroom.value || !selectedCourseId.value || isEnrolling.value) return
+  isEnrolling.value = true
+  enrollError.value = ''
+  try {
+    const result = await $fetch<{ studentCount: number; updatedCount: number }>('/api/teacher/classrooms/' + enrollingClassroom.value.id + '/enroll', {
+      method: 'POST', credentials: 'include', body: { courseId: selectedCourseId.value }
+    })
+    studentRefreshKey.value++
+    isEnrollModalOpen.value = false
+    toast.add({ title: 'Třída přihlášena na kurz', description: `Žáků v kurzu: ${result.studentCount}. Změněno přiřazení: ${result.updatedCount}.`, color: 'success' })
+  } catch (error: unknown) {
+    const response = error as { data?: { errors?: Record<string, string[]>; detail?: string } }
+    enrollError.value = Object.values(response.data?.errors ?? {}).flat().join(' ') || response.data?.detail || 'Třídu se nepodařilo přihlásit na kurz.'
+  } finally {
+    isEnrolling.value = false
+  }
+}
 
 function confirmDelete(classroom: ClassroomRow) {
   deletingClassroom.value = classroom
@@ -107,12 +155,31 @@ onMounted(async () => {
                 </div>
               </div>
               <p class="pointer-events-none relative mt-3 text-sm text-primary">Počet žáků: {{ classroom.studentCount }}</p>
+              <UButton label="Přihlásit na kurz" size="sm" variant="outline" class="relative mt-3 cursor-pointer" :disabled="classroom.studentCount === 0" @click="openEnrollment(classroom)" />
             </div>
           </div>
           <p v-else class="text-sm text-muted">Zatím nemáte žádné třídy.</p>
         </UCard>
 
         <TeacherStudentList v-model="selectedClassroomId" :classrooms="classrooms" :refresh-key="studentRefreshKey" @changed="refreshClassrooms" />
+
+        <UModal v-model:open="isEnrollModalOpen" title="Přihlásit třídu na kurz" :dismissible="!isEnrolling && !isLoadingCourses" :close="!isEnrolling && !isLoadingCourses" :ui="{ footer: 'justify-end' }">
+          <template #body>
+            <div class="space-y-4">
+              <p class="text-sm text-muted">Všichni současní žáci třídy „{{ enrollingClassroom?.name }}“ budou přiřazeni do vybraného školního kurzu.</p>
+              <UAlert color="warning" description="Pokud už má žák jiný kurz, nahradí se vybraným kurzem. Jednotlivé žáky můžete potom dál upravovat samostatně. Nově přidané žáky je potřeba přiřadit zvlášť nebo třídu přihlásit znovu." />
+              <UFormField label="Školní kurz" required>
+                <USelect v-model="selectedCourseId" :items="courseOptions" placeholder="Vyberte školní kurz" class="w-full" :loading="isLoadingCourses" :disabled="isLoadingCourses || isEnrolling || !schoolCourses.length" />
+              </UFormField>
+              <p v-if="!isLoadingCourses && !schoolCourses.length && !enrollError" class="text-sm text-muted">Nejsou dostupné žádné školní kurzy.</p>
+              <UAlert v-if="enrollError" color="error" :description="enrollError" />
+            </div>
+          </template>
+          <template #footer>
+            <UButton label="Zrušit" color="neutral" variant="outline" :disabled="isEnrolling || isLoadingCourses" @click="isEnrollModalOpen = false" />
+            <UButton label="Přihlásit celou třídu" :loading="isEnrolling" :disabled="isEnrolling || isLoadingCourses || !selectedCourseId" @click="enrollClassroom" />
+          </template>
+        </UModal>
 
         <UModal v-model:open="isDeleteModalOpen" title="Smazat třídu" :dismissible="!isDeleting" :close="!isDeleting" :ui="{ footer: 'justify-end' }">
           <template #body>

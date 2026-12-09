@@ -6,6 +6,10 @@ const loading = ref(true)
 const loadError = ref('')
 const saving = ref(false)
 const errorMessage = ref('')
+const maxBirthDate = ref('')
+function todayDate() {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Prague', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+}
 const classrooms = ref<{ id: string; name: string; classTeacherName: string | null }[]>([])
 const courses = ref<{ id: string; name: string }[]>([])
 const form = reactive({ firstName: '', lastName: '', dateOfBirth: '', phoneNumber: '', guardianName: '', guardianPhone: '', guardianEmail: '', danceRole: 'NONE', classroomId: 'NONE', courseId: 'NONE', note: '', rotation: true })
@@ -13,6 +17,7 @@ const classroomOptions = computed(() => [{ label: 'Bez třídy', value: 'NONE' }
 const courseOptions = computed(() => [{ label: 'Bez kurzu', value: 'NONE' }, ...courses.value.map(c => ({ label: c.name, value: c.id }))])
 const roleOptions = [{ label: '-- Nevybráno --', value: 'NONE' }, { label: 'Leader', value: 'Leader' }, { label: 'Follower', value: 'Follower' }]
 onMounted(async () => {
+  maxBirthDate.value = todayDate()
   try {
     const [classes, schoolCourses] = await Promise.all([
       $fetch<typeof classrooms.value>('/api/teacher/classrooms', { credentials: 'include' }),
@@ -36,6 +41,11 @@ onMounted(async () => {
 async function save() {
   if (saving.value) return
   errorMessage.value = ''
+  maxBirthDate.value = todayDate()
+  if (form.dateOfBirth && form.dateOfBirth > maxBirthDate.value) {
+    errorMessage.value = 'Datum narození nemůže být v budoucnosti.'
+    return
+  }
   if (!form.firstName.trim() || !form.lastName.trim()) {
     errorMessage.value = 'Vyplňte jméno a příjmení.'
     return
@@ -66,7 +76,7 @@ async function save() {
       <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
               <UFormField label="Křestní jméno" required><UInput v-model="form.firstName" type="text" placeholder="např. Jan" class="w-full" maxlength="100" required :disabled="saving" /></UFormField>
               <UFormField label="Příjmení" required><UInput v-model="form.lastName" type="text" placeholder="např. Novák" class="w-full" maxlength="100" required :disabled="saving" /></UFormField>
-              <UFormField label="Datum narození"><UInput v-model="form.dateOfBirth" type="date" placeholder="" class="w-full" :disabled="saving" /></UFormField>
+              <UFormField label="Datum narození"><UInput v-model="form.dateOfBirth" type="date" :max="maxBirthDate" placeholder="" class="w-full" :disabled="saving" /></UFormField>
               <UFormField label="Telefon žáka"><UInput v-model="form.phoneNumber" type="tel" placeholder="+420 777 123 456" class="w-full" maxlength="50" :disabled="saving" /></UFormField>
               <UFormField label="Jméno zákonného zástupce"><UInput v-model="form.guardianName" type="text" placeholder="např. Petr Novák" class="w-full" maxlength="200" :disabled="saving" /></UFormField>
               <UFormField label="Telefon zákonného zástupce"><UInput v-model="form.guardianPhone" type="tel" placeholder="+420 601 234 567" class="w-full" maxlength="50" :disabled="saving" /></UFormField>

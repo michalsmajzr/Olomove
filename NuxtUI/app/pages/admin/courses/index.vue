@@ -113,6 +113,8 @@ function handleRowSelect(rowOrEvent: { original?: CourseRow; id?: string } | Eve
 
     <main class="bg-muted/30">
       <div class="mx-auto min-h-[calc(100vh-5rem)] max-w-7xl px-6 py-10">
+        <AdminBreadcrumbs />
+
         <div class="mb-8 flex items-center justify-between">
           <div>
             <h1 class="text-3xl font-semibold tracking-tight text-highlighted">
