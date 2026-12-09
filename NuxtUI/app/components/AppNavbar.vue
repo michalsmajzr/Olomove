@@ -1,6 +1,13 @@
 <script setup lang="ts">
+const props = defineProps<{ transparentAtTop?: boolean }>()
 const config = useRuntimeConfig()
 const route = useRoute()
+const isAtTop = ref(true)
+const isTransparent = computed(() => props.transparentAtTop && route.path === '/' && isAtTop.value)
+
+function updateScrollPosition() {
+  isAtTop.value = window.scrollY <= 0
+}
 type CurrentUser = { roles: string[] }
 
 const currentUser = useState<CurrentUser | null>('auth-user', () => null)
@@ -23,6 +30,14 @@ async function fetchUser() {
 }
 onMounted(() => {
   fetchUser()
+  if (props.transparentAtTop) {
+    updateScrollPosition()
+    window.addEventListener('scroll', updateScrollPosition, { passive: true })
+  }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', updateScrollPosition)
 })
 
 watch(() => route.path, () => {
@@ -34,6 +49,7 @@ const isAdmin = computed(() => currentUser.value?.roles.includes('Admin') ?? fal
 const isInstructor = computed(() =>
   currentUser.value?.roles.includes('Instructor') ?? false
 )
+const isTeacher = computed(() => currentUser.value?.roles.includes('Teacher') ?? false)
 
 const navbarCredit = useState<number | null>(
   'olomove-credit',
@@ -54,7 +70,7 @@ async function fetchCredits() {
 
   try {
     const response = await $fetch<{ credit: number }>(
-      `${config.public.apiBase}/api/user/my-courses`,
+      `${config.public.apiBase}${isTeacher.value ? '/api/teacher/credit' : '/api/user/my-courses'}`,
       { credentials: 'include' }
     )
 
@@ -86,17 +102,46 @@ const adminMenuItems = [
 ]
 
 const instructorMenuItems = [
-  { label: 'Přehled', to: '/lecturer' },
+  { label: 'Přehled', to: '/lecturer', exact: true },
   { label: 'Moje lekce', to: '/lecturer/lessons' },
   { label: 'Moje kurzy', to: '/lecturer/courses' },
 ]
 
-const computedRole = computed(() => {
+const teacherMenuItems = [
+  { label: 'Rozvrh', to: '/teacher', exact: true },
+  { label: 'Třídy a žáci', to: '/teacher/classes' },
+  { label: 'Kontakty', to: '/contacts' }
+]
+
+const roleMenu = computed(() => {
+  if (route.path === '/') return guestMenuItems
   if (isAdmin.value) return adminMenuItems
   if (isInstructor.value) return instructorMenuItems
+  if (isTeacher.value) return teacherMenuItems
   if (isLoggedIn.value) return signedInMenuItems
   return guestMenuItems
 })
+
+const homeSectionLinks: Record<string, string> = {
+  '/': '#uvod',
+  '/about-us': '#o-nas',
+  '/lecturers': '#lektori',
+  '/our-dances': '#nase-tance',
+  '/contacts': '#kontakty'
+}
+
+const computedRole = computed(() => roleMenu.value.map(item => {
+  const to = route.path === '/' ? (homeSectionLinks[item.to] ?? item.to) : item.to
+  const exact = 'exact' in item && item.exact === true
+  return {
+    ...item,
+    to,
+    exactHash: to.startsWith('#'),
+    active: to.includes('#')
+      ? route.path === '/' && (route.hash || '#uvod') === to
+      : route.path === to || (!exact && to !== '/' && route.path.startsWith(`${to}/`))
+  }
+}))
 
 async function logout() {
   await $fetch(`${config.public.apiBase}/api/auth/logout`, {
@@ -111,24 +156,23 @@ async function logout() {
 </script>
 
 <template>
-  <header class="relative border-b border-slate-200 bg-white">
-    <div class="mx-auto flex h-20 max-w-7xl items-center justify-between px-6">
+  <header class="sticky top-0 z-40 h-20 border-b transition-colors duration-200 motion-reduce:transition-none" :class="isTransparent ? 'border-transparent bg-transparent' : 'border-slate-200 bg-white'">
+    <div class="relative mx-auto flex h-20 w-[90%] items-center justify-between">
       <NuxtLink to="/">
         <AppLogo class="h-14 pt-2 pb-4 w-auto" />
       </NuxtLink>
 
       <UNavigationMenu
-        v-if="isAuthLoaded"
         :items="computedRole"
         orientation="horizontal"
-        class="hidden md:flex"
+        class="hidden md:absolute md:left-1/2 md:flex md:-translate-x-1/2"
         :ui="{
           list: 'gap-2',
           link: 'rounded-lg px-3 py-1.5 text-sm font-medium leading-6 text-muted hover:bg-elevated hover:text-primary data-[active]:bg-elevated data-[active]:text-primary'
         }"
       />
 
-      <div v-if="isAuthLoaded" class="hidden items-center gap-4 md:flex">
+      <div class="hidden items-center gap-5 md:flex">
         <template v-if="isLoggedIn">
           <UButton
             v-if="!isAdmin && !isInstructor"
@@ -184,9 +228,9 @@ async function logout() {
       </div>
 
       <HamburgerMenu 
-        v-if="isAuthLoaded" 
         :items="computedRole" 
         :authenticated="isLoggedIn" 
+        :show-profile="true"
         @logout="logout" 
       />
     </div>

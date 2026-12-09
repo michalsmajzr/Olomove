@@ -25,7 +25,7 @@ type PaymentRow = {
   type AdminHistoryItem = {
     id: string
     paymentId?: string | null
-    kind: 'TopUp' | 'ManualAdjustment'
+    kind: 'TopUp' | 'ManualAdjustment' | 'CoursePayment'
     status: string
     userId: string
     userName: string
@@ -76,6 +76,7 @@ const roleLabels: Record<string, string> = {
 const roleOptions = [
   { label: 'Administrátor', value: 'Admin' },
   { label: 'Lektor', value: 'Instructor' },
+  { label: 'Učitel', value: 'Teacher' },
   { label: 'Uživatel', value: 'User' }
 ]
 
@@ -651,7 +652,7 @@ async function updateRole(userId: string, selectedRole: string) {
                   {{
             row.original.kind === 'ManualAdjustment'
               ? (row.original.creditDelta >= 0 ? 'Ruční přidání' : 'Ruční odebrání')
-              : (row.original.status === 'Credited' ? 'Připsaná platba' : 'Zrušená platba')
+              : row.original.kind === 'CoursePayment' ? 'Úhrada školního kurzu' : (row.original.status === 'Credited' ? 'Připsaná platba' : 'Zrušená platba')
                   }}
                 </UBadge>
               </template>

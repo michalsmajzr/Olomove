@@ -2,6 +2,7 @@
 defineProps<{
   items: Array<{ label: string, to: string }>
   authenticated: boolean
+  showProfile?: boolean
 }>()
 
 const emit = defineEmits<{ logout: [] }>()
@@ -62,7 +63,7 @@ const open = ref(false)
 
       <div class="mt-auto flex gap-2 border-t border-default pt-4">
         <UButton
-        v-if="authenticated"
+        v-if="authenticated && showProfile !== false"
         to="/profile"
         label="Můj profil"
         icon="i-lucide-circle-user-round"
