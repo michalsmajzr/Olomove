@@ -1,4 +1,3 @@
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,24 +11,31 @@ namespace Olomove.Controllers.Teacher;
 [Authorize(Roles = "Teacher")]
 [Route("api/teacher/lessons")]
 public class TeacherLessonsController(
-    ApplicationDbContext context,
-    UserManager<User> userManager
-) : ControllerBase
+    ApplicationDbContext dbContext,
+    UserManager<User> userManager) : ControllerBase
 {
     [HttpGet("summary")]
     public async Task<IActionResult> GetSummary()
     {
-        if (!Guid.TryParse(userManager.GetUserId(User), out var teacherId)) return Unauthorized();
+        if (!Guid.TryParse(userManager.GetUserId(User), out var teacherId))
+        {
+            return Unauthorized();
+        }
+
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, "Europe/Prague").DateTime);
-        var courses = context.Courses.AsNoTracking()
+
+        var courses = dbContext.Courses
+            .AsNoTracking()
             .Where(c => c.CourseType == "school" && c.Students.Any(s => s.TeacherId == teacherId));
+
         return Ok(new
         {
             TotalCourses = await courses.CountAsync(),
             ActiveCourses = await courses.CountAsync(c => c.StartDate <= today && c.EndDate >= today),
-            Students = await context.Students.CountAsync(s => s.TeacherId == teacherId)
+            Students = await dbContext.Students.CountAsync(s => s.TeacherId == teacherId)
         });
     }
+
     [HttpGet]
     public async Task<IActionResult> GetLessons(
         [FromQuery] DateOnly from,
@@ -57,7 +63,7 @@ public class TeacherLessonsController(
             return Unauthorized();
         }
 
-        var courses = await context.Courses
+        var courses = await dbContext.Courses
             .AsNoTracking()
             .Where(c =>
                 c.CourseType == "school" && c.Students.Any(s => s.TeacherId == teacherId)

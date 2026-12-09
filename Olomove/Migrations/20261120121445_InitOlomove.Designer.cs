@@ -12,8 +12,8 @@ using Olomove.Data;
 namespace Olomove.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261101123010_EditSavedPartner")]
-    partial class EditSavedPartner
+    [Migration("20261120121445_InitOlomove")]
+    partial class InitOlomove
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -128,6 +128,81 @@ namespace Olomove.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Olomove.Models.AboutPage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AboutPages");
+                });
+
+            modelBuilder.Entity("Olomove.Models.ContactPage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("MapUrl")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("PostCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ContactPages");
+                });
+
             modelBuilder.Entity("Olomove.Models.Courses.Course", b =>
                 {
                     b.Property<Guid>("Id")
@@ -204,9 +279,6 @@ namespace Olomove.Migrations
                     b.Property<Guid>("CourseId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("CourseId1")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -239,8 +311,6 @@ namespace Olomove.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("CourseId1");
 
                     b.HasIndex("SavedPartnerId");
 
@@ -345,6 +415,44 @@ namespace Olomove.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Rooms");
+                });
+
+            modelBuilder.Entity("Olomove.Models.Payments.CreditPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("CreditedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("VariableSymbol")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("VariableSymbol")
+                        .IsUnique();
+
+                    b.ToTable("CreditPayments");
                 });
 
             modelBuilder.Entity("Olomove.Models.Users.Role", b =>
@@ -620,14 +728,10 @@ namespace Olomove.Migrations
             modelBuilder.Entity("Olomove.Models.Courses.CourseEnrollment", b =>
                 {
                     b.HasOne("Olomove.Models.Courses.Course", "Course")
-                        .WithMany()
+                        .WithMany("CourseEnrollments")
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.HasOne("Olomove.Models.Courses.Course", null)
-                        .WithMany("CourseEnrollments")
-                        .HasForeignKey("CourseId1");
 
                     b.HasOne("Olomove.Models.Users.SavedPartner", "SavedPartner")
                         .WithMany("CourseEnrollments")
@@ -683,6 +787,17 @@ namespace Olomove.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("Room");
+                });
+
+            modelBuilder.Entity("Olomove.Models.Payments.CreditPayment", b =>
+                {
+                    b.HasOne("Olomove.Models.Users.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Olomove.Models.Users.SavedPartner", b =>

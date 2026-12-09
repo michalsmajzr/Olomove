@@ -8,7 +8,7 @@ using Olomove.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // add services to the container.
-builder.Services.AddControllers()
+builder.Services.AddControllersWithViews()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();

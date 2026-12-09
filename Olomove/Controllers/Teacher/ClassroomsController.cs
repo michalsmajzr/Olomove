@@ -20,7 +20,9 @@ public class ClassroomsController(
     public async Task<IActionResult> GetClassrooms()
     {
         if (!Guid.TryParse(userManager.GetUserId(User), out var teacherId))
+        {
             return Unauthorized();
+        }
 
         var classrooms = await dbContext.Classrooms
             .AsNoTracking()
@@ -43,7 +45,9 @@ public class ClassroomsController(
     public async Task<IActionResult> GetClassroom(Guid id)
     {
         if (!Guid.TryParse(userManager.GetUserId(User), out var teacherId))
+        {
             return Unauthorized();
+        }
 
         var classroom = await dbContext.Classrooms
             .AsNoTracking()
@@ -57,23 +61,34 @@ public class ClassroomsController(
             })
             .FirstOrDefaultAsync();
 
-        return classroom is null ? NotFound() : Ok(classroom);
+        return classroom is null
+            ? NotFound()
+            : Ok(classroom);
     }
 
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> UpdateClassroom(Guid id, CreateClassroomRequest request)
     {
         if (!Guid.TryParse(userManager.GetUserId(User), out var teacherId))
+        {
             return Unauthorized();
+        }
 
         var classroom = await dbContext.Classrooms
             .SingleOrDefaultAsync(item => item.Id == id && item.TeacherId == teacherId);
-        if (classroom is null) return NotFound();
+        if (classroom is null)
+        {
+            return NotFound();
+        }
 
         classroom.Name = request.Name.Trim();
-        classroom.ClassTeacherName = string.IsNullOrWhiteSpace(request.ClassTeacherName) ? null : request.ClassTeacherName.Trim();
+        classroom.ClassTeacherName = string.IsNullOrWhiteSpace(request.ClassTeacherName)
+            ? null
+            : request.ClassTeacherName.Trim();
         classroom.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+
         await dbContext.SaveChangesAsync();
+
         return NoContent();
     }
 
@@ -81,14 +96,20 @@ public class ClassroomsController(
     public async Task<IActionResult> DeleteClassroom(Guid id)
     {
         if (!Guid.TryParse(userManager.GetUserId(User), out var teacherId))
+        {
             return Unauthorized();
+        }
 
         var classroom = await dbContext.Classrooms
             .SingleOrDefaultAsync(item => item.Id == id && item.TeacherId == teacherId);
-        if (classroom is null) return NotFound();
+        if (classroom is null)
+        {
+            return NotFound();
+        }
 
         dbContext.Classrooms.Remove(classroom);
         await dbContext.SaveChangesAsync();
+
         return NoContent();
     }
 
@@ -96,13 +117,16 @@ public class ClassroomsController(
     public async Task<IActionResult> CreateClassroom(CreateClassroomRequest request)
     {
         if (!Guid.TryParse(userManager.GetUserId(User), out var teacherId))
+        {
             return Unauthorized();
+        }
 
         var classroom = new Classroom
         {
             Name = request.Name.Trim(),
             ClassTeacherName = string.IsNullOrWhiteSpace(request.ClassTeacherName)
-                ? null : request.ClassTeacherName.Trim(),
+                ? null
+                : request.ClassTeacherName.Trim(),
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
             TeacherId = teacherId
         };
