@@ -95,6 +95,7 @@ async function register() {
       </UForm>
       <GoogleSignInButton signup />
       <p class="text-center text-slate-500">Už máte účet? <NuxtLink to="/login" class="cursor-pointer text-primary underline">Přihlaste se</NuxtLink></p>
+      <PrivacyNotice />
     </div>
   </AuthLayout>
 </template>

@@ -72,7 +72,7 @@ async function login() {
       </UForm>
       <GoogleSignInButton />
       <p class="text-center text-slate-500">Nemáte účet? <NuxtLink to="/signup" class="cursor-pointer text-primary underline">Zaregistrujte se</NuxtLink></p>
-      <p class="text-center text-sm text-slate-500">Přihlášením souhlasíte s našimi obchodními podmínkami.</p>
+      <PrivacyNotice />
     </div>
   </AuthLayout>
 </template>
