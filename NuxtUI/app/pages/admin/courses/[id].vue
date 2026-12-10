@@ -550,7 +550,7 @@ async function deleteCourse() {
               color="error"
               variant="ghost"
               :ui="{ base: 'cursor-pointer' }"
-              aria-label="Odebrat den"
+              aria-label="Odebra den"
               @click="removeSession(index)"
             />
           </div>

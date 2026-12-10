@@ -51,6 +51,7 @@ export default defineNuxtConfig({
         'lucide:user-round-plus',
         'lucide:save',
         'simple-icons:facebook',
+        'simple-icons:google',
         'lucide:x'
       ]
     }

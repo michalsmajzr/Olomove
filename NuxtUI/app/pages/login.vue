@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { authRedirect } from '~/utils/authRedirect'
+import { externalAuthError } from '~/utils/externalAuthError'
 
 const config = useRuntimeConfig()
 const route = useRoute()
+const providerError = computed(() => externalAuthError(route.query.authError))
 const linkProvider = computed(() => ['google', 'facebook', 'accounts'].includes(String(route.query.link)) ? String(route.query.link) : '')
 const toast = useToast()
 const loading = ref(false)
@@ -41,6 +43,13 @@ async function login() {
         <h1 class="mt-3 text-2xl font-bold">Přihlášení</h1>
         <p class="mt-2 text-lg text-slate-500">Zadejte své přihlašovací údaje pro přístup ke svému účtu.</p>
       </header>
+      <UAlert
+        v-if="providerError"
+        title="Přihlášení vyžaduje další krok"
+        :description="providerError"
+        color="warning"
+        variant="subtle"
+      />
       <UAlert
         v-if="linkProvider"
         title="Propojení způsobů přihlášení"

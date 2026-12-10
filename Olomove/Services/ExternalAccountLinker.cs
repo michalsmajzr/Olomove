@@ -9,7 +9,7 @@ public record ExternalAccountLinkResult(User? User, int StatusCode, string? Code
 public class ExternalAccountLinker(UserManager<User> userManager, SignInManager<User> signInManager)
 {
     // Both identities must be proven: the existing account by its authenticated
-    // session, and the external identity by the provider's token validator.
+    // session, and the external identity by the provider's OAuth middleware.
     public async Task<ExternalAccountLinkResult> LinkAsync(ClaimsPrincipal principal, string provider, string subject)
     {
         var user = await userManager.GetUserAsync(principal);

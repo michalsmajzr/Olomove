@@ -8,12 +8,13 @@
  */
 export default defineNuxtRouteMiddleware(async (to) => {
   const config = useRuntimeConfig()
+  const requestFetch = useRequestFetch()
   const requiredRoles = to.meta.requiredRoles as string[] | undefined
 
   // if no roles are defined, just verify that user is authenticated
   if (!requiredRoles || requiredRoles.length === 0) {
     try {
-      await $fetch(`${config.public.apiBase}/api/auth/me`, {
+      await requestFetch(`${config.public.apiBase}/api/auth/me`, {
         credentials: 'include'
       })
     } catch {
@@ -23,7 +24,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   try {
-    const currentUser = await $fetch<{ roles: string[] }>(
+    const currentUser = await requestFetch<{ roles: string[] }>(
       `${config.public.apiBase}/api/auth/me`,
       {
         credentials: 'include'

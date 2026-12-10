@@ -34,14 +34,11 @@ builder.Services.AddControllersWithViews()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorization();
-builder.Services.AddSingleton<GoogleTokenValidator>();
 builder.Services.AddScoped<ExternalAccountLinker>();
-// Token inspection URLs contain credentials; do not log outgoing Facebook requests.
-builder.Services.AddHttpClient<FacebookTokenValidator>(client => client.Timeout = TimeSpan.FromSeconds(15))
-    .RemoveAllLoggers();
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
+    options.FormFieldName = "__RequestVerificationToken";
     options.Cookie.SameSite = builder.Environment.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None;
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
@@ -62,6 +59,8 @@ builder.Services
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
+builder.Services.AddOlomoveExternalAuthentication(builder.Configuration);
+
 // the cookie remains secure and can be used by a separately hosted frontend.
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -71,6 +70,13 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest
         : CookieSecurePolicy.Always;
+});
+
+builder.Services.ConfigureExternalCookie(options =>
+{
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 
 // allow the separate Nuxt frontend to send authenticated requests to the API

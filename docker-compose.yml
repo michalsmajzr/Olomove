@@ -37,10 +37,12 @@ services:
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?Set PGADMIN_DEFAULT_PASSWORD in .env}
       PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: "True"
       PGADMIN_DISABLE_POSTFIX: "1"
-    ports: ["127.0.0.1:8080:80"]
+      PGADMIN_LISTEN_PORT: "8080"
+    ports:
+      - "127.0.0.1:8080:8080"
     volumes:
       - pgadmin_data:/var/lib/pgadmin
-    networks: [database]
+    networks: [database, pgadmin_access]
     depends_on:
       postgres:
         condition: service_healthy
@@ -66,6 +68,7 @@ services:
       ReverseProxy__KnownProxies__0: 172.30.50.4
       ReverseProxy__KnownProxies__1: 172.30.50.3
       Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID}
+      Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       Authentication__Facebook__AppId: ${FACEBOOK_APP_ID:-}
       Authentication__Facebook__AppSecret: ${FACEBOOK_APP_SECRET:-}
       Authentication__Facebook__GraphApiVersion: ${FACEBOOK_GRAPH_API_VERSION:-v27.0}
@@ -148,6 +151,8 @@ volumes:
 networks:
   database:
     internal: true
+  pgadmin_access:
+    driver: bridge
   web:
     ipam:
       config:

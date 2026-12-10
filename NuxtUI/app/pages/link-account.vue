@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { authRedirect } from '~/utils/authRedirect'
+import { externalAuthError } from '~/utils/externalAuthError'
 
 type Connections = {
   email: string | null
@@ -12,6 +13,7 @@ type Connections = {
 }
 
 const route = useRoute()
+const providerError = computed(() => externalAuthError(route.query.authError))
 const config = useRuntimeConfig()
 const provider = computed(() => route.query.provider === 'google' || route.query.provider === 'facebook' ? route.query.provider : '')
 const connections = ref<Connections>()
@@ -69,6 +71,11 @@ onMounted(load)
         />
       </div>
       <template v-else-if="connections">
+        <UAlert
+          v-if="providerError"
+          :title="providerError"
+          color="error"
+        />
         <UAlert
           title="Propojujete tento účet Olomove"
           :description="`${connections.firstName} ${connections.lastName} · ${connections.email ?? ''}`"

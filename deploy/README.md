@@ -144,6 +144,6 @@ sudo docker compose up -d --wait --wait-timeout 180
 sudo docker compose logs --tail=100 nginx aspnetapi nuxt
 ```
 
-Udržuj OS, Docker i závislosti a image aktualizované; PostgreSQL major verzi neměň bez plánované migrace. Pohyblivé tagy Nginxu/Certbotu lze po prověření připnout digestem pro reprodukovatelné nasazení. Google OAuth klientovi povol origin `https://olomove.michalsmajzr.cz`, pokud používáš Google přihlášení.
+Udržuj OS, Docker i závislosti a image aktualizované; PostgreSQL major verzi neměň bez plánované migrace. Pohyblivé tagy Nginxu/Certbotu lze po prověření připnout digestem pro reprodukovatelné nasazení. Přihlášení přes Google a Facebook, callback adresy a potřebné proměnné prostředí popisuje [social-login.md](social-login.md).
 
 Oficiální zdroje: [Docker Ubuntu](https://docs.docker.com/engine/install/ubuntu/), [Nginx image](https://hub.docker.com/_/nginx), [Certbot Docker](https://eff-certbot.readthedocs.io/en/stable/install.html#running-with-docker), [Certbot webroot/renew](https://eff-certbot.readthedocs.io/en/stable/using.html).
