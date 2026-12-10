@@ -19,7 +19,7 @@ const { data: aboutData } = useAboutPage()
           class="pointer-events-none absolute inset-0 z-0 bg-linear-to-b from-orange-50/95 via-orange-50/80 to-transparent"
         />
         <div class="relative z-10 font-sans">
-          <h1 class="text-5xl leading-none font-bold tracking-tight text-orange-500 md:text-8xl 2xl:text-9xl">
+          <h1 class="text-5xl leading-none font-bold tracking-tight text-orange-500 md:text-8xl 2xl:text-8xl">
             Olomove tančíme<br>v Olomouci
           </h1>
           <p class="mt-2 text-base leading-snug font-black text-orange-500 uppercase md:text-2xl lg:text-3xl xl:text-4xl">
