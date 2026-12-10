@@ -25,14 +25,25 @@ const { data: aboutData } = useAboutPage()
 #kontakty { padding-bottom: clamp(3rem, 6vw, 6rem); }
 #kontakty :deep(.contact-section h1) { text-align: center; margin-bottom: clamp(3.5rem, 5vw, 5rem); }
 .home-hero {
+  position: relative;
+  isolation: isolate;
   min-height: 100svh;
-  padding: 7rem 1.5rem 2rem;
+  padding: 5rem 1.5rem 2rem;
   text-align: center;
   background-color: #faf7ef;
   background-image: url('/images/home-hero.webp');
   background-size: cover;
   background-position: center bottom;
 }
-.home-hero h1 { font-size: clamp(3rem, 6.3vw, 7rem); font-weight: 800; line-height: .98; letter-spacing: -.025em; color: #e65d00; }
-.home-hero p { margin-top: .5rem; font-size: clamp(1rem, 2.1vw, 2.3rem); font-weight: 800; line-height: 1.2; text-transform: uppercase; color: #bd4d00; }
+.home-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(255 251 242 / 94%) 0%, rgb(255 251 242 / 82%) 35%, rgb(255 251 242 / 25%) 65%, transparent 85%);
+}
+.home-hero h1, .home-hero p { font-family: Arial, Helvetica, sans-serif; }
+.home-hero h1 { font-size: clamp(3rem, 6.3vw, 7rem); font-weight: 700; line-height: .9; letter-spacing: -.025em; color: #e86400; }
+.home-hero p { margin-top: .5rem; font-size: clamp(1rem, 2.1vw, 2.3rem); font-weight: 900; line-height: 1.4; text-transform: uppercase; color: #e86400; -webkit-text-stroke: .35px currentColor; }
 </style>
