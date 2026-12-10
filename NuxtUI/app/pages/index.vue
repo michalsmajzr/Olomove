@@ -33,7 +33,7 @@ const { data: aboutData } = useAboutPage()
   background-color: #faf7ef;
   background-image: url('/images/home-hero.webp');
   background-size: cover;
-  background-position: center 55%;
+  background-position: center 25%;
 }
 .home-hero::before {
   content: '';
