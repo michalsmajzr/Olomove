@@ -11,14 +11,16 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
 
   runtimeConfig: {
+    apiProxyTarget: process.env.NODE_ENV === 'production'
+      ? 'http://localhost:5000'
+      : 'http://localhost:5147',
     public: {
       apiBase: ''
     }
   },
 
   routeRules: {
-    '/': { prerender: true },
-    '/api/**': { proxy: 'http://localhost:5147/api/**' }
+    '/': { prerender: true }
   },
 
   compatibilityDate: '2026-06-30',
