@@ -1,61 +1,46 @@
 # Olomove
 
-## Spuštění vývojového prostředí v Dockeru
+## Produkční provoz v Dockeru
 
-Je potřeba mít spuštěný Docker Desktop nebo termínál a z kořenové složky projektu spustit:
+`docker compose up -d` spustí PostgreSQL, pgAdmin, ASP.NET Core v režimu Production, sestavený Nuxt server a Nginx. Před prvním startem zkopíruj `.env.example` do `.env` a vyplň všechna hesla a e-maily; bezpečné produkční výchozí heslo neexistuje.
 
-```powershell
+```bash
+cp .env.example .env
+# Vyplň .env podle deploy/README.md.
 docker compose up -d
 ```
 
-Docker spustí container s PostgreSQL databází.
+Postup instalace Dockeru na Ubuntu, domény **olomove.michalsmajzr.cz**, Nginxu a HTTPS v kontejnerech, zálohování a obnovy najdeš v [deploy/README.md](deploy/README.md). UFW ani SSH se nemění.
 
-| Služba | Účel |
-| --- | --- |
-| `postgres` | PostgreSQL databáze |
+Databáze používá pojmenovaný volume `postgres_data`, pgAdmin `pgadmin_data` a ASP.NET ukládá přihlašovací klíče do `aspnet_keys`. Data zůstanou po zastavení nebo znovuvytvoření kontejnerů. **`docker compose down -v` volumes smaže — na produkci ho nepoužívej.** Při změně Compose projektu nebo přesunu na jiný server ověř připojené volumes a obnov data ze zálohy.
 
-Pokud používáte linux můžete odkomentovat zbytek kódu v docker compose a spustit vše v containerech, ale pro vývoj na Windows doporučuji spustit .NET a NuxtUI zvlášť v terminálech.
+Produkční Compose vystavuje veřejně pouze porty 80/443 kontejnerového Nginxu. API, Nuxt a PostgreSQL nemají port hostitele; pgAdmin je pouze na localhostu a používá se přes SSH tunel. Certbot je součástí Compose pod profilem `tools`; první certifikát vydej podle návodu a nastav pravidelnou obnovu.
 
-Dotnet pro vývoj spusťte v termínálu ve složce Olomove:
-```powershell
+## Lokální vývoj bez produkčního Compose
+
+Pro vývoj spusť vlastní lokální PostgreSQL na `localhost:5432` a nastav connection string přes .NET user-secrets nebo proměnnou `ConnectionStrings__DefaultConnection`. Produkční databázi pro vývoj nepoužívej. Výchozí Compose je nyní určený pro produkci a databázi do hostitele nepublikuje.
+
+Ve složce `Olomove`:
+
+```bash
+dotnet restore
 dotnet watch run
 ```
 
-Při prvním spuštění:
-```powershell
-dotnet clean
-dotnet build
-```
+Ve složce `NuxtUI` (Node.js 24 a pnpm dle `package.json`):
 
-Migrace pro EF:
-```powershell
-dotnet tool install --global dotnet-ef    # jen první spuštění pro instalaci
-dotnet ef migrations add nazev-migrace    # migrace
-dotnet ef database update    # aktualizace
-```
-
-NuxtUI pro vývoj spusťte v termínálu ve složce NuxtUI (nejdříve je nutné mít nainstalovaný Node.js):
-```powershell
-npm install -g pnpm    # jen první spuštění
+```bash
+corepack enable
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Aplikace je potom dostupná na [http://localhost:3000](http://localhost:3000).
+Frontend běží na [http://localhost:3000](http://localhost:3000). Ve vývoji Nuxt proxy standardně cílí na `http://localhost:5147`, při samostatném produkčním běhu na `http://localhost:5000`. V Dockeru cíl přepisuje `NUXT_API_PROXY_TARGET`.
 
-Při prvním startu se automaticky aplikují databázové migrace, vytvoří role a výchozí vývojový administrátor:
+EF migrace z adresáře `Olomove`:
 
-```text
-E-mail: admin@olomove.local
-Heslo: Admin123!
-```
-
-Heslo k databázi pro lokální vývoj je nastavené na: `admin`
-
-Volitelně lze upravit `.env` podle `.env.example` a změnit heslo k databázi nebo údaje výchozího administrátora.
-
-Pro úplné smazání lokální databáze a nové vytvoření dat použijte:
-
-```powershell
-docker compose down -v
-docker compose up
+```bash
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add NazevMigrace
+dotnet ef database update
 ```

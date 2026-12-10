@@ -4,8 +4,29 @@ using Microsoft.AspNetCore.Identity;
 using System.Text.Json.Serialization;
 using Olomove.Models.Users;
 using Olomove.Services;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(keysPath))
+{
+    builder.Services.AddDataProtection()
+        .SetApplicationName("Olomove")
+        .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+}
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var proxy in builder.Configuration.GetSection("ReverseProxy:KnownProxies").Get<string[]>() ?? [])
+    {
+        options.KnownProxies.Add(IPAddress.Parse(proxy));
+    }
+});
+builder.Services.AddHealthChecks();
 
 // add services to the container.
 builder.Services.AddControllersWithViews()
@@ -14,6 +35,10 @@ builder.Services.AddControllersWithViews()
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton<GoogleTokenValidator>();
+builder.Services.AddScoped<ExternalAccountLinker>();
+// Token inspection URLs contain credentials; do not log outgoing Facebook requests.
+builder.Services.AddHttpClient<FacebookTokenValidator>(client => client.Timeout = TimeSpan.FromSeconds(15))
+    .RemoveAllLoggers();
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
@@ -73,7 +98,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+// Process only configured trusted proxies before HTTPS redirection and authentication.
+app.UseForwardedHeaders();
+app.UseWhen(context => !context.Request.Path.StartsWithSegments("/health"),
+    branch => branch.UseHttpsRedirection());
 
 // enable cross-origin requests and identity cookies before authorization
 app.UseCors("Nuxt");
@@ -81,5 +109,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();

@@ -5,10 +5,14 @@ export default defineNuxtConfig({
   ],
 
   devtools: {
-    enabled: true
+    enabled: process.env.NODE_ENV !== 'production'
   },
 
   css: ['~/assets/css/main.css'],
+
+  ui: {
+    colorMode: false
+  },
 
   runtimeConfig: {
     apiProxyTarget: process.env.NODE_ENV === 'production'
@@ -19,9 +23,7 @@ export default defineNuxtConfig({
     }
   },
 
-  routeRules: {
-    '/': { prerender: true }
-  },
+  // Home content comes from the live database, not from the image build.
 
   compatibilityDate: '2026-06-30',
 
@@ -48,6 +50,7 @@ export default defineNuxtConfig({
         'lucide:menu',
         'lucide:user-round-plus',
         'lucide:save',
+        'simple-icons:facebook',
         'lucide:x'
       ]
     }

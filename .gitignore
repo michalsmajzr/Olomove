@@ -1,5 +1,6 @@
 # Local configuration
 .env
+backups/
 
 # GitHub configuration and local package cache
 .github/

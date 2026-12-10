@@ -189,6 +189,7 @@ async function saveProfile() {
           <h1 class="text-3xl font-semibold text-highlighted">
             Můj profil
           </h1>
+          <AccountConnectionsLink />
           <p class="mt-2 text-muted">
             Osobní a kontaktní údaje administrátorského účtu
           </p>

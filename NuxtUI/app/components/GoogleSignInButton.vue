@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { authRedirect } from '~/utils/authRedirect'
+import { loadAuthConfiguration } from '~/utils/authConfiguration'
 import { loadGoogleIdentity, renderGoogleButton } from '~/utils/googleIdentity'
 
-const props = defineProps<{ signup?: boolean }>()
+const props = defineProps<{ signup?: boolean, link?: boolean }>()
+const route = useRoute()
 const config = useRuntimeConfig()
 const toast = useToast()
 const target = ref<HTMLElement>()
@@ -16,14 +18,23 @@ async function authenticate(response: { credential: string }) {
   if (!active || loading.value) return
   loading.value = true
   try {
-    const user = await $fetch<{ roles: string[] }>(`${config.public.apiBase}/api/auth/google`, {
+    const user = await $fetch<{ roles: string[] }>(`${config.public.apiBase}/api/auth/google${props.link ? '/link' : ''}`, {
       method: 'POST', credentials: 'include',
       headers: { 'X-CSRF-TOKEN': csrfToken },
       body: { credential: response.credential }
     })
-    await navigateTo(authRedirect(user.roles))
+    if (props.link) toast.add({ title: 'Google je propojený s vaším účtem.', color: 'success' })
+    await navigateTo(authRedirect(user.roles, props.link ? undefined : route.query.link))
   } catch (error: unknown) {
-    const response = error as { data?: { message?: string } }
+    const response = error as { data?: { code?: string, message?: string }, statusCode?: number }
+    if (!props.link && response.data?.code === 'account_exists') {
+      await navigateTo('/login?link=google')
+      return
+    }
+    if (props.link && response.statusCode === 401) {
+      await navigateTo('/login?link=google')
+      return
+    }
     toast.add({
       title: 'Přihlášení přes Google se nepodařilo',
       description: response.data?.message ?? 'Zkuste to prosím znovu.',
@@ -37,9 +48,7 @@ async function authenticate(response: { credential: string }) {
 async function initialize() {
   failed.value = false
   try {
-    const settings = await $fetch<{ clientId?: string, csrfToken?: string }>(`${config.public.apiBase}/api/auth/google/configuration`, {
-      credentials: 'include'
-    })
+    const settings = await loadAuthConfiguration<{ clientId?: string, csrfToken?: string }>(`${config.public.apiBase}/api/auth/google/configuration`)
     if (!active) return
     if (!settings.clientId || !settings.csrfToken) {
       unavailable.value = true
@@ -61,7 +70,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="space-y-4">
-    <div class="flex items-center gap-3 text-sm text-slate-400">
+    <p
+      v-if="props.link"
+      class="text-sm text-slate-500"
+    >
+      Vyberte Google účet, který chcete propojit.
+    </p>
+    <div
+      v-else
+      class="flex items-center gap-3 text-sm text-slate-400"
+    >
       <span class="h-px flex-1 bg-slate-200" />
       <span>nebo</span>
       <span class="h-px flex-1 bg-slate-200" />

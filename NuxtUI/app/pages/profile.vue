@@ -492,6 +492,7 @@
         <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 class="text-3xl font-semibold text-highlighted">Můj profil</h1>
+            <AccountConnectionsLink />
             <p class="mt-2 text-sm text-muted">Moje lekce, přihlášky a osobní údaje.</p>
           </div>
           <div class="min-w-64 rounded-2xl border border-default bg-white px-7 py-5 shadow-sm">

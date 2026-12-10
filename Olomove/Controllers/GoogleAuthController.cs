@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Olomove.Contracts.Auth;
@@ -16,6 +17,7 @@ public class GoogleAuthController(
     GoogleTokenValidator tokenValidator,
     UserManager<User> userManager,
     SignInManager<User> signInManager,
+    ExternalAccountLinker accountLinker,
     ApplicationDbContext dbContext) : ControllerBase
 {
     // GET: api/auth/google/configuration
@@ -37,10 +39,31 @@ public class GoogleAuthController(
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Login([FromBody] GoogleLoginRequest request, CancellationToken cancellationToken)
     {
+        var (identity, error) = await ValidateIdentityAsync(request, cancellationToken);
+        if (error is not null) return error;
+        return await LoginAsync(identity!, cancellationToken);
+    }
+
+    [Authorize]
+    [HttpPost("link")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Link([FromBody] GoogleLoginRequest request, CancellationToken cancellationToken)
+    {
+        var (identity, error) = await ValidateIdentityAsync(request, cancellationToken);
+        if (error is not null) return error;
+        var result = await accountLinker.LinkAsync(User, "Google", identity!.Subject);
+        return result.User is not null
+            ? Ok(await ToResponse(result.User))
+            : StatusCode(result.StatusCode, new { code = result.Code, message = result.Message });
+    }
+
+    private async Task<(GoogleIdentity? Identity, IActionResult? Error)> ValidateIdentityAsync(
+        GoogleLoginRequest request, CancellationToken cancellationToken)
+    {
         var clientId = configuration["Authentication:Google:ClientId"];
         if (string.IsNullOrWhiteSpace(clientId))
         {
-            return StatusCode(503, new { message = "Přihlášení přes Google zatím není nastavené." });
+            return (null, StatusCode(503, new { message = "Přihlášení přes Google zatím není nastavené." }));
         }
 
         GoogleIdentity? identity;
@@ -50,14 +73,19 @@ public class GoogleAuthController(
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidOperationException)
         {
-            return StatusCode(503, new { message = "Google účet nyní nelze ověřit. Zkuste to prosím později." });
+            return (null, StatusCode(503, new { message = "Google účet nyní nelze ověřit. Zkuste to prosím později." }));
         }
 
         if (identity is null)
         {
-            return Unauthorized(new { message = "Google účet se nepodařilo ověřit. Zkuste se přihlásit znovu." });
+            return (null, Unauthorized(new { message = "Google účet se nepodařilo ověřit. Zkuste se přihlásit znovu." }));
         }
 
+        return (identity, null);
+    }
+
+    private async Task<IActionResult> LoginAsync(GoogleIdentity identity, CancellationToken cancellationToken)
+    {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         var user = await userManager.FindByLoginAsync("Google", identity.Subject);
 
@@ -69,7 +97,7 @@ public class GoogleAuthController(
                 // Third-party email addresses must never silently link to existing accounts.
                 if (!identity.AuthoritativeEmail)
                 {
-                    return Conflict(new { message = "Účet s tímto e-mailem již existuje. Přihlaste se pomocí hesla." });
+                    return Conflict(new { code = "account_exists", message = "Účet s tímto e-mailem již existuje. Přihlaste se původním způsobem a potom potvrďte propojení Googlu." });
                 }
 
                 var googleLogins = await userManager.GetLoginsAsync(user);

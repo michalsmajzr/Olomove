@@ -1,9 +1,6 @@
 <script setup lang="ts">
-const colorMode = useColorMode()
-colorMode.preference = 'light'
-
 useHead({
-  htmlAttrs: { lang: 'cs' },
+  htmlAttrs: { lang: 'cs', class: 'light' },
   meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }],
   link: [{ rel: 'icon', href: '/favicon.ico' }]
 })

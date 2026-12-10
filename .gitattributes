@@ -61,3 +61,8 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+deploy/*.sh text eol=lf
+deploy/postgres/*.sh text eol=lf
+deploy/nginx/*.sh text eol=lf
+**/Dockerfile text eol=lf

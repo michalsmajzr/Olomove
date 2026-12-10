@@ -2,6 +2,8 @@
 import { authRedirect } from '~/utils/authRedirect'
 
 const config = useRuntimeConfig()
+const route = useRoute()
+const linkProvider = computed(() => ['google', 'facebook', 'accounts'].includes(String(route.query.link)) ? String(route.query.link) : '')
 const toast = useToast()
 const loading = ref(false)
 const showPassword = ref(false)
@@ -16,7 +18,7 @@ async function login() {
       method: 'POST', credentials: 'include', body: form
     })
 
-    await navigateTo(authRedirect(user.roles))
+    await navigateTo(authRedirect(user.roles, linkProvider.value))
   } catch (error: unknown) {
     const response = error as { data?: { message?: string } }
 
@@ -39,6 +41,13 @@ async function login() {
         <h1 class="mt-3 text-2xl font-bold">Přihlášení</h1>
         <p class="mt-2 text-lg text-slate-500">Zadejte své přihlašovací údaje pro přístup ke svému účtu.</p>
       </header>
+      <UAlert
+        v-if="linkProvider"
+        title="Propojení způsobů přihlášení"
+        description="Nejdřív se přihlaste původním způsobem ke svému účtu Olomove. Potom potvrďte propojení dalšího účtu. Vaše kurzy a kredity zůstanou zachované."
+        color="info"
+        variant="subtle"
+      />
       <UForm :state="form" class="space-y-5" @submit="login">
         <UFormField label="Email" name="email" required>
           <UInput v-model="form.email" type="email" autocomplete="email" placeholder="Zadejte svůj e-mail" class="w-full" />
@@ -70,7 +79,8 @@ async function login() {
         </div>-->
         <UButton block type="submit" size="lg" :loading="loading" label="Přihlásit se" class="cursor-pointer" />
       </UForm>
-      <GoogleSignInButton />
+      <GoogleSignInButton v-if="linkProvider !== 'google'" />
+      <FacebookSignInButton v-if="linkProvider !== 'facebook'" />
       <p class="text-center text-slate-500">Nemáte účet? <NuxtLink to="/signup" class="cursor-pointer text-primary underline">Zaregistrujte se</NuxtLink></p>
       <PrivacyNotice />
     </div>

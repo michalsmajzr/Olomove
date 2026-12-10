@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Olomove.Contracts.Auth;
 using Olomove.Models.Users;
@@ -70,6 +71,26 @@ public class AuthController(
             return Unauthorized();
         }
         return Ok(await ToResponse(user));
+    }
+
+    [Authorize]
+    [HttpGet("connections")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Connections()
+    {
+        var user = await userManager.GetUserAsync(User);
+        if (user is null) return Unauthorized();
+        var logins = await userManager.GetLoginsAsync(user);
+        return Ok(new
+        {
+            user.Email,
+            user.FirstName,
+            user.LastName,
+            Roles = await userManager.GetRolesAsync(user),
+            Google = logins.Any(login => login.LoginProvider == "Google"),
+            Facebook = logins.Any(login => login.LoginProvider == "Facebook"),
+            HasPassword = await userManager.HasPasswordAsync(user)
+        });
     }
 
     // remove the current authentication cookie
